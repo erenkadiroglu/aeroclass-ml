@@ -48,7 +48,7 @@ epoch sn), böylece tablolar doğrudan birleşir.
 | VibeSight mi, sıfırdan mı? | **Sıfırdan, yeni depo** | VibeSight bir ürün: varsayılan duygu modeli başkasının hazır eğittiği model, enerji elle yazılmış formül, model karşılaştırması yok. Bu ders için eğitim, karşılaştırma ve ölçüm gerekli. Eski depo olduğu gibi kalır |
 | VibeSight'tan alınan ders | Ana duygu verisi **renkli gerçek fotoğraf** (RAF-DB) | Eski model FER+ testinde %83,4 aldı ama canlı kamerada zayıf kaldı; belgede neden olarak 48×48 gri görüntüler gösterilmiş |
 | YOLO | **Yalnızca kişi bulmak ve saymak için** | Duyguyu ve yorgunluğu kendi eğittiğimiz modeller tahmin eder; projenin ML ağırlığı oradadır |
-| Eğitim yeri | CNN/transfer eğitimi ve RLDD'nin işlenmesi Kaggle'da; diğer her şey işlemcide | RLDD 96 GB; Kaggle'da indirmeden bağlanıyor |
+| Eğitim yeri | Yalnızca CNN/transfer eğitimi Kaggle GPU'sunda; diğer her şey işlemcide | RLDD (96 GB) toptan indirilmez, videolar tek tek işlenir |
 | Kütüphaneler | scikit-learn, PyTorch, OpenCV, MediaPipe, pandas, matplotlib | İlk ikisi, OpenCV ve pandas 1. haftada işlendi |
 
 ### Hangi YOLO?
@@ -116,7 +116,7 @@ yeni örnek uydurulmaz.
 |---|---|---|---|
 | A, ana | **RAF-DB** | 15.339 gerçek yüz fotoğrafı, 7 ifade; 12.271 eğitim, 3.068 test | Kaggle `shuvoalok/raf-db-dataset` (40 MB), lisans "Other" |
 | A, ikinci sınav | **FER2013** | 48×48 gri yüzler, aynı 7 ifade | Kaggle `msambare/fer2013` (63 MB), DbCL |
-| B, ana | **UTA-RLDD** | 60 gerçek kişi, kişi başı uyanık / az dikkatli / uykulu video, ~30 saat, hazır 5 kat | Kaggle `rishab260/uta-reallife-drowsiness-dataset` (96 GB), CC0 |
+| B, ana | **UTA-RLDD** | Kişi başı uyanık / az dikkatli / uykulu video. Aslı 60 kişi ve 5 kat; **Kaggle kopyasında 48 kişi, 145 video, 4 kat var** (5. kat yüklenmemiş) | Kaggle `rishab260/uta-reallife-drowsiness-dataset` (96 GB), CC0 |
 | B, yedek | YawDD | Esneme videoları | Kaggle `enider/yawdd-dataset` (5,5 GB), MIT |
 | C, ana | **SDU üniversite binası** | 1 derslik (84 kişilik) + 2 çalışma alanı, 44 iş günü, dakikada bir **kamera sayımı**; CO₂, sıcaklık, nem, ışık, havalandırma | Figshare 9959417, CC0; indirildi, incelendi |
 | C, kıyas | **UCI Room Occupancy Estimation** | 10.129 ölçüm, 7 gün, 0–3 kişi; sıcaklık, ışık, ses, CO₂, hareket | UCI 864, CC BY 4.0; indirildi, incelendi |
@@ -179,7 +179,7 @@ CNN ve transfer modellerinin geçmesi gereken çıta SVM'dir.
 
 ### B. Yorgunluk
 
-1. RLDD videoları Kaggle'da işlenir. MediaPipe her yüzde 478 nokta bulur; saniyede yaklaşık 10 kare okunur, yalnızca **sayılar** kaydedilir.
+1. RLDD videoları tek tek indirilip işlenir ve silinir (`yorgunluk/uzaktan.py`). MediaPipe her yüzde 478 nokta bulur; saniyede yaklaşık 15 kare okunur, yalnızca **sayılar** kaydedilir.
 2. 60 saniyelik pencerelerden öznitelik çıkarılır:
 
 | Öznitelik | Anlamı |
@@ -192,7 +192,7 @@ CNN ve transfer modellerinin geçmesi gereken çıta SVM'dir.
 
 3. Göz açıklığı kişiden kişiye değiştiği için her pencere, o kişinin etiketsiz ölçümlerine göre normalleştirilir.
 4. NB, LR, KNN, karar ağacı, **RF, SVM** karşılaştırılır; GridSearchCV iç döngüde de kişileri ayırır (`GroupKFold`).
-5. Test, veri setinin kendi 5 katıyla: her turda 12 kişi hiç görülmemiştir.
+5. Test, veri setinin kendi 4 katıyla: her turda 12 kişi hiç görülmemiştir.
 6. Raporlanır: hata matrisi, ROC-AUC, öznitelik önemi, PCA grafiği. Ana problem uyanık/uykulu; üç sınıflı hâli ek sonuç.
 
 **Hedef:** görülmemiş kişilerde, uyanık/uykulu ayrımında doğruluk 0,70 civarı. Düşük görünmesi normaldir: veri setinin makalesinde
@@ -252,7 +252,7 @@ Sıra, uzun süren ve başkasını bekleten işler önce gelecek şekilde kuruld
 
 | Zaman | İş | Bitti sayılması için |
 |---|---|---|
-| **22 Ara gece** | C tamamlanır. A'nın geleneksel modelleri eğitilir. RLDD çıkarma işi Kaggle'da gece çalışmaya bırakılır | C tablosu dolu; Kaggle işi çalışıyor |
+| **22 Ara gece** | C tamamlanır. A'nın geleneksel modelleri eğitilir. RLDD ölçümü gece çalışmaya bırakılır | C tablosu dolu; ölçüm sürüyor |
 | **23 Ara** | A: CNN ve transfer eğitimleri Kaggle GPU'sunda. Canlı kamera hattı yazılır | 8 sütunlu tablo dolu |
 | **24 Ara** öğlene kadar | B: pencereler, 6 model, kişi bazlı test | Hata matrisi, ROC, öznitelik önemi |
 | **24 Ara** öğleden sonra | FER2013 sınavı, model seçimi, C200 ile ilk canlı deneme | Üç metrede ifade ve yorgunluk okunuyor |
@@ -264,7 +264,7 @@ Sıra, uzun süren ve başkasını bekleten işler önce gelecek şekilde kuruld
 
 ### Token ve kota kullanımı
 
-- Uzun işler (öznitelik çıkarma, CNN eğitimi) **Kaggle'da** çalışır; kota yenilenmesi beklenirken de sürer.
+- Uzun işler (öznitelik çıkarma, CNN eğitimi) arka planda çalışır; sohbette beklenmez.
 - Her aşama kendi klasöründe, çıktısı dosyada biter. Oturum kesilirse kaldığı yerden devam edilir.
 - Eğitim günlükleri sohbete dökülmez, yalnızca özet tablo okunur. Alt ajan kullanılmaz.
 - Kaggle GPU'su yalnızca A'da kullanılır (haftalık hak yaklaşık 30 saat).

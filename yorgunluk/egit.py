@@ -1,6 +1,6 @@
 """Yorgunluk sınıflandırması: Naive Bayes, lojistik regresyon, KNN, karar ağacı, Random Forest, SVM (4. hafta).
 
-Test, UTA-RLDD'nin kendi 5 katıyla yapılır: her turda test edilen kişiler eğitimde hiç yoktur.
+Test, UTA-RLDD'nin kendi katlarıyla yapılır (Kaggle kopyasında 4 kat, 48 kişi): her turda test edilen kişiler eğitimde hiç yoktur.
 İç döngüde GridSearchCV de kişileri ayırır (GroupKFold).
 
     python yorgunluk/egit.py --olcum veri/rldd_olcum
@@ -53,7 +53,7 @@ MODELLER = {
 def yukle(klasor: Path) -> pd.DataFrame:
     parca = []
     for y in sorted(klasor.rglob("kat*_kisi*_durum*.csv.gz")):
-        kat, kisi, durum = re.match(r"kat(\d+)_kisi(.+)_durum(\d+)", y.name).groups()
+        kat, kisi, durum = re.match(r"kat(\d+)_kisi(.+?)(?:p\d)?_durum(\d+)", y.name).groups()
         p = pencereler(pd.read_csv(y))
         parca.append(p.assign(kat=int(kat), kisi=kisi, durum=int(durum)))
     if not parca:
@@ -93,7 +93,7 @@ def main() -> None:
     sonuc.to_csv(CIKTI / "modeller.csv", index=False)
     tahmin.to_csv(CIKTI / "tahminler.csv", index=False)
 
-    # Canlı kullanım için model: tüm kişilerle yeniden eğitilir; raporlanan başarı yukarıdaki 5 kattan gelir.
+    # Canlı kullanım için model: tüm kişilerle yeniden eğitilir; raporlanan başarı yukarıdaki kişi bazlı testten gelir.
     rf_ayar = GridSearchCV(*MODELLER["Random Forest"], scoring="f1_macro", cv=GroupKFold(5), n_jobs=-1).fit(X, y, groups=ikili.kisi)
     joblib.dump({"model": rf_ayar.best_estimator_, "oznitelikler": ADLAR}, KOK / "modeller" / "yorgunluk_rf.joblib")
     pd.Series(rf_ayar.best_estimator_.feature_importances_, ADLAR).sort_values(ascending=False).round(4).to_csv(CIKTI / "oznitelik_onemi.csv", header=["onem"])

@@ -6,7 +6,7 @@ Hiçbir veri seti depoya konmaz. Aşağıdaki adreslerden indirilip `veri/` klas
 |---|---|---|---|---|
 | **SDU bina verisi** | 1 derslik + 2 çalışma alanı, 44 iş günü, dakikalık kamera sayımı; CO₂, sıcaklık, nem, ışık, havalandırma | [figshare 9959417](https://doi.org/10.6084/m9.figshare.9959417) | CC0 | `veri/sdu/` |
 | **RAF-DB** | 15.339 yüz fotoğrafı, 7 ifade, resmî eğitim/test ayrımı | [Kaggle](https://www.kaggle.com/datasets/shuvoalok/raf-db-dataset) | Akademik kullanım (asıl sahibinin koşulu) | `veri/rafdb/` |
-| **UTA-RLDD** | 60 kişi, uyanık / az dikkatli / uykulu videolar, 5 kat | [Kaggle](https://www.kaggle.com/datasets/rishab260/uta-reallife-drowsiness-dataset) · [proje sayfası](https://sites.google.com/view/utarldd/home) | Kaggle'da CC0 yazıyor; makaleye atıf istenir | Kaggle'da işlenir |
+| **UTA-RLDD** | Kaggle kopyası: 48 kişi, 145 video, 4 kat (aslı 60 kişi, 5 kat). Uyanık / az dikkatli / uykulu | [Kaggle](https://www.kaggle.com/datasets/rishab260/uta-reallife-drowsiness-dataset) · [proje sayfası](https://sites.google.com/view/utarldd/home) | Kaggle'da CC0 yazıyor; makaleye atıf istenir | `veri/rldd_olcum/` (yalnızca sayısal ölçümler) |
 | **UCI 864** | 1 oda, 7 gün, 0–3 kişi, elle sayım | [UCI](https://archive.ics.uci.edu/dataset/864/room+occupancy+estimation) | CC BY 4.0 | Bölme yöntemi deneyi |
 
 **Neden SDU verisinin `original` sürümü?** Pakette ara değerleri doldurulmuş ikinci bir sürüm (`filleddata`) da var.

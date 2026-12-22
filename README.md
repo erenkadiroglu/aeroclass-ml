@@ -35,7 +35,13 @@ python yorgunluk/egit.py --olcum veri/rldd_olcum
 python -m pytest testler
 ```
 
-GPU isteyen eğitim ve 96 GB'lık videoların işlenmesi Kaggle'da yapılır: [`kaggle/`](kaggle).
+UTA-RLDD ölçümlerini çıkarmak için (96 GB toptan indirilmez, videolar tek tek işlenir):
+
+```bash
+python yorgunluk/uzaktan.py --cikti veri/rldd_olcum
+```
+
+CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.ipynb`](kaggle/duygu_derin.ipynb).
 
 ## Lisans
 
