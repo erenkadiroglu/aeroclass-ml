@@ -1,0 +1,15 @@
+numpy
+pandas
+scikit-learn
+scikit-image
+joblib
+matplotlib
+opencv-python
+mediapipe
+torch
+torchvision
+timm
+onnx
+onnxruntime
+ultralytics
+pytest

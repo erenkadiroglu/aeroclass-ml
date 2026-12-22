@@ -1,0 +1,318 @@
+# Proje planı: Sınıftaki insanların durumu
+
+**Ders:** BİL 415 Makine Öğrenmesi (Doç. Dr. Pelin Canbay)
+**Bu bölümün sorumlusu:** Eren KADİROĞLU
+**Süre:** 23–25 Aralık 2026 (3 gün; hazırlık 22 Aralık gecesi)
+**Kamera:** TP-Link Tapo C200
+**Güncelleme (22 Aralık):** Sensör kurulumu uzun sürdüğü için hocayla konuşuldu; sunuma yalnızca kamera götürülecek.
+
+---
+
+## 1. Kapsam
+
+Bu bölüm tek soruya cevap verir: **Sınıftaki insanlar şu an ne durumda?**
+
+| # | Alt problem | Öğrenme türü | Girdi | Çıktı |
+|---|---|---|---|---|
+| A | Duygu | Sınıflandırma, CNN + transfer öğrenme | Yüz görüntüsü | 7 ifade sınıfı |
+| B | Yorgunluk | Sınıflandırma, SVM / RF | Yüz noktalarından çıkarılan öznitelikler | Uyanık / uykulu ve olasılığı |
+| C | Sensörden kişi sayısı | Regresyon | CO₂, sıcaklık, nem, ışık, havalandırma | Kişi sayısı (etiket: kameranın sayımı) |
+
+**Enerji** ayrı bir model değildir: `enerji = 1 − yorgunluk olasılığı`. Elle yazılmış bir formül değil, B modelinin çıktısıdır.
+
+**Kapsam dışı:** ders/toplantı süresi önerisi, ortam yorumu, tahmin ve öneri üretme. Bunlar Hüseyin ve Emine'nin bölümleridir.
+
+### Ekiple veri alışverişi
+
+Bu bölüm dakikada bir satır üretir. Anahtar, AeroClass veritabanındaki `dakika` tablosuyla aynıdır (`t`: dakikanın başı,
+epoch sn), böylece tablolar doğrudan birleşir.
+
+| Sütun | Anlamı | Kim kullanır |
+|---|---|---|
+| `t` | Dakika | Herkes |
+| `kisi_kamera` | Kameranın saydığı kişi | Hüseyin, Emine |
+| `kisi_sensor` | C modelinin tahmini (canlıda boş; sensör yok) | — |
+| `yuz_sayisi`, `kapsama` | Analiz edilen yüz ve bunun kişi sayısına oranı | Emine (güvenilmez dakikaları elemek için) |
+| `ifade_*` (7 sütun) | İfade dağılımı, toplamı 1 | Emine |
+| `yorgunluk`, `enerji` | Ortalama olasılık, 0–1 | Emine: "ortamın dikkate etkisi" regresyonunun hedefi |
+
+> **Emine için uyarı:** CO₂ tahmininde `kisi_kamera` kullanılmalı. `kisi_sensor` zaten CO₂'den hesaplandığı için onunla
+> CO₂ tahmin etmek döngü oluşturur ve sonucu yapay olarak iyi gösterir.
+
+---
+
+## 2. Ana kararlar
+
+| Konu | Karar | Gerekçe |
+|---|---|---|
+| VibeSight mi, sıfırdan mı? | **Sıfırdan, yeni depo** | VibeSight bir ürün: varsayılan duygu modeli başkasının hazır eğittiği model, enerji elle yazılmış formül, model karşılaştırması yok. Bu ders için eğitim, karşılaştırma ve ölçüm gerekli. Eski depo olduğu gibi kalır |
+| VibeSight'tan alınan ders | Ana duygu verisi **renkli gerçek fotoğraf** (RAF-DB) | Eski model FER+ testinde %83,4 aldı ama canlı kamerada zayıf kaldı; belgede neden olarak 48×48 gri görüntüler gösterilmiş |
+| YOLO | **Yalnızca kişi bulmak ve saymak için** | Duyguyu ve yorgunluğu kendi eğittiğimiz modeller tahmin eder; projenin ML ağırlığı oradadır |
+| Eğitim yeri | CNN/transfer eğitimi ve RLDD'nin işlenmesi Kaggle'da; diğer her şey işlemcide | RLDD 96 GB; Kaggle'da indirmeden bağlanıyor |
+| Kütüphaneler | scikit-learn, PyTorch, OpenCV, MediaPipe, pandas, matplotlib | İlk ikisi, OpenCV ve pandas 1. haftada işlendi |
+
+### Hangi YOLO?
+
+Ultralytics'in yayımladığı COCO sonuçları (640 piksel):
+
+| Model | mAP 50-95 | İşlemci süresi (ms) | Rolü |
+|---|---|---|---|
+| YOLO26n | 40,9 | 5,5 | Çok zayıf bilgisayar |
+| YOLO26s | 48,6 | 15,8 | Yedek: canlı akış takılırsa |
+| **YOLO26m** | **53,1** | 47,8 | **Önerilen** |
+| YOLO26l | 55,0 | 59,5 | Aday |
+| YOLO26x | 57,5 | 125,8 | En yüksek doğruluk, en yavaş |
+
+- Süreler üreticinin test bilgisayarına aittir; sınıf laptopunda daha uzun olabilir.
+- Saniyede 25 kare gerekmez, birkaç saniyede bir kare yeter. Bu yüzden AeroClass'taki `yolo11s` yerine daha büyük bir modele çıkabiliriz.
+- Arka sıralar için girdi 960 veya 1280 piksel olacak.
+- **Son kararı COCO değil bizim sınıf verir:** `yolo11s`, `yolo26s`, `yolo26m` ve `yolo26l`, elle sayılmış 50 kare üzerinde
+  MAE ile karşılaştırılır. COCO'da iyi olan model, kalabalık sınıfta en iyi olmak zorunda değildir.
+- Lisans: Ultralytics AGPL-3.0'dır. Yeni depo da AGPL-3.0 ile yayımlanacak.
+
+---
+
+## 3. Dersle eşleşme
+
+| Hafta | Derste işlenen | Projede nerede |
+|---|---|---|
+| 1 | Veri işleme, pandas, görselleştirme | Üç veri setinin temizliği, dağılım grafikleri |
+| 2 | Eğitim/test, aşırı öğrenme, ön işleme, kodlama | Kişi/gün bazlı bölme, öğrenme eğrileri, `LabelEncoder`, ölçekleme |
+| 3 | Doğrusal, çoklu, polinom, Lasso, Ridge, karar ağacı, RF, SVR; R², MSE, RMSE, MAE | **C'nin tamamı** |
+| 4 | Naive Bayes, lojistik regresyon, KNN, karar ağacı, RF, SVM; hata matrisi, F-ölçümü, ROC-AUC, GridSearchCV | **B'nin tamamı**, A'nın geleneksel kısmı |
+| 5 | PCA, K-means, silhouette | B'de PCA ile uyanık/uykulu dağılımı (kümeleme Hüseyin'in konusu) |
+| 6 | HOG, piksel öznitelikleri, YSA, CNN, LSTM, hiperparametreler, dropout, early stopping | A: HOG + geleneksel modeller, sıfırdan CNN. B: isteğe bağlı LSTM |
+| 7 | Transfer öğrenme: VGG19, ResNet50, Xception | A'nın ana modeli |
+| 8 | Etik bilinç ve sorumluluk | Bölüm 8 |
+
+**Sunumun omurgası, 6. haftadaki ödev tablosudur.** Hocanın verdiği düzen (geleneksel / derin / transfer) kendi problemimizle doldurulur:
+
+| | LR | SVM | KNN | RF | CNN | VGG19 | ResNet50 | Xception |
+|---|---|---|---|---|---|---|---|---|
+| Kesinlik (precision) | | | | | | | | |
+| Hassasiyet (recall) | | | | | | | | |
+| Doğruluk (accuracy) | | | | | | | | |
+| F-ölçümü (macro) | | | | | | | | |
+
+---
+
+## 4. Veri
+
+### Sentetik veri yasağı
+
+| Kullanılmaz | Yerine |
+|---|---|
+| SMOTE ve benzeri yapay örnek üretimi | Sınıf ağırlığı (`class_weight`) |
+| GAN / yapay zekâ ile üretilmiş yüzler | Yalnızca gerçek fotoğraf ve videolar |
+| MixUp / CutMix (iki görüntüyü karıştırma) | Dropout, early stopping, ağırlık cezası |
+| Simülatör çıktısı, demo modu | Yalnızca gerçek düğümlerin kaydı |
+
+Gerçek fotoğrafı eğitim sırasında çevirme, hafif döndürme ve parlaklık değiştirme (veri artırma) kullanılır: kaynak görüntü gerçektir,
+yeni örnek uydurulmaz.
+
+### Veri setleri
+
+| Kullanım | Veri seti | İçerik | Kaynak ve lisans |
+|---|---|---|---|
+| A, ana | **RAF-DB** | 15.339 gerçek yüz fotoğrafı, 7 ifade; 12.271 eğitim, 3.068 test | Kaggle `shuvoalok/raf-db-dataset` (40 MB), lisans "Other" |
+| A, ikinci sınav | **FER2013** | 48×48 gri yüzler, aynı 7 ifade | Kaggle `msambare/fer2013` (63 MB), DbCL |
+| B, ana | **UTA-RLDD** | 60 gerçek kişi, kişi başı uyanık / az dikkatli / uykulu video, ~30 saat, hazır 5 kat | Kaggle `rishab260/uta-reallife-drowsiness-dataset` (96 GB), CC0 |
+| B, yedek | YawDD | Esneme videoları | Kaggle `enider/yawdd-dataset` (5,5 GB), MIT |
+| C, ana | **SDU üniversite binası** | 1 derslik (84 kişilik) + 2 çalışma alanı, 44 iş günü, dakikada bir **kamera sayımı**; CO₂, sıcaklık, nem, ışık, havalandırma | Figshare 9959417, CC0; indirildi, incelendi |
+| C, kıyas | **UCI Room Occupancy Estimation** | 10.129 ölçüm, 7 gün, 0–3 kişi; sıcaklık, ışık, ses, CO₂, hareket | UCI 864, CC BY 4.0; indirildi, incelendi |
+| C, isteğe bağlı | AeroClass kaydı | Aralık ayında kendi düğümlerimizin yazdığı `aeroclass.db` varsa ek sınav olur | Kendi ölçümümüz |
+
+- Kaggle satırlarındaki lisans, **yükleyen kişinin beyanıdır**. RAF-DB'nin asıl sahibi akademik kullanım ister. Bu yüzden hiçbir
+  veri seti depoya konmaz, yalnızca kaynağı ve atfı yazılır.
+- Popüler "Driver Drowsiness Dataset (DDD)" **bilerek seçilmedi**: RLDD videolarından kesilmiş tekil kareler. Aynı kişinin art arda
+  kareleri hem eğitime hem teste düşerse başarı gerçekte olduğundan yüksek çıkar.
+
+---
+
+## 5. En önemli kural: doğru test
+
+Aynı gerçek veride (UCI) aynı modelleri iki şekilde test ettik:
+
+| Model | Rastgele %70/%30: doğruluk / F1 | **Gün bazlı**: doğruluk / F1 | Gün bazlı, ışık ve hareket sensörü olmadan |
+|---|---|---|---|
+| Lojistik regresyon | 0,995 / 0,984 | **0,955 / 0,864** | 0,849 / 0,552 |
+| KNN | 0,993 / 0,975 | **0,956 / 0,839** | 0,830 / 0,526 |
+| Random Forest | 0,998 / 0,994 | **0,944 / 0,825** | 0,859 / 0,472 |
+
+*Hiç öğrenmeden hep "0 kişi" diyen model bile 0,812 doğruluk alıyor.*
+
+Bundan çıkan kurallar:
+
+1. **Rastgele bölme yanıltır.** 30 saniye arayla alınan ölçümler neredeyse aynıdır; model ezberler. C'de gün/ders, B'de kişi bazlı bölünür.
+2. **Tek başına doğruluk yetmez.** Ana ölçüt macro-F1 (A, B) ve MAE'dir (C). Her tabloda "hiç öğrenmeyen model" satırı bulunur.
+3. **Test kümesine bir kez bakılır.** Tüm ayarlar eğitim/doğrulama üzerinde yapılır.
+4. **C'de başarı ışık sensörüne çok bağlı olabilir.** Işıklı ve ışıksız sonuç ayrı raporlanır: ışık, kişi sayısını değil "ders var" bilgisini öğretebilir.
+
+Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güvenilir değildir" anlatımının gerçek örneğidir.
+
+---
+
+## 6. Yöntem
+
+### A. Duygu
+
+1. RAF-DB hazırlanır; eğitim ve test arasında kopya görüntü var mı bakılır; eğitimin %15'i doğrulama olarak ayrılır.
+2. **Geleneksel:** HOG öznitelikleri → LR, SVM, KNN, RF (GridSearchCV).
+3. **Derin:** sıfırdan küçük CNN (3–4 evrişim bloğu, dropout, early stopping).
+4. **Transfer:** VGG19, ResNet50, Xception. Önce yalnızca son katman, sonra düşük öğrenme oranıyla üst bloklar eğitilir.
+5. Seçilen model FER2013'te hiç eğitilmeden sınanır: başka veride ne kadar düşüyor?
+6. Canlı sınav: ekip üyeleri Tapo C200 önünde 2, 3, 4 ve 5 metrede ifade gösterir; yalnızca test için kullanılır.
+
+**Ara sonuç (22 Aralık), RAF-DB testi, HOG + PCA:**
+
+| Model | Kesinlik | Hassasiyet | Doğruluk | F1 (macro) |
+|---|---|---|---|---|
+| Hiç öğrenmeyen (en sık sınıf) | 0,055 | 0,143 | 0,386 | 0,080 |
+| Lojistik regresyon | 0,506 | 0,570 | 0,624 | 0,518 |
+| KNN | 0,581 | 0,464 | 0,636 | 0,499 |
+| Random Forest | 0,593 | 0,454 | 0,624 | 0,471 |
+| **SVM (RBF)** | **0,686** | **0,612** | **0,749** | **0,635** |
+
+CNN ve transfer modellerinin geçmesi gereken çıta SVM'dir.
+
+**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. (Bağımsız bir öğrenci projesi ResNet50 ile 0,84 doğruluk bildiriyor.)
+
+### B. Yorgunluk
+
+1. RLDD videoları Kaggle'da işlenir. MediaPipe her yüzde 478 nokta bulur; saniyede yaklaşık 10 kare okunur, yalnızca **sayılar** kaydedilir.
+2. 60 saniyelik pencerelerden öznitelik çıkarılır:
+
+| Öznitelik | Anlamı |
+|---|---|
+| EAR ortalaması, sapması | Göz açıklığı |
+| PERCLOS | Gözün kapalı kaldığı sürenin oranı |
+| Göz kırpma sayısı, ortalama ve en uzun süresi | Yorgunken kırpma uzar |
+| MAR, esneme sayısı | Ağız açıklığı |
+| Baş eğimi ortalaması, sapması | Öne düşme, sallanma |
+
+3. Göz açıklığı kişiden kişiye değiştiği için her pencere, o kişinin etiketsiz ölçümlerine göre normalleştirilir.
+4. NB, LR, KNN, karar ağacı, **RF, SVM** karşılaştırılır; GridSearchCV iç döngüde de kişileri ayırır (`GroupKFold`).
+5. Test, veri setinin kendi 5 katıyla: her turda 12 kişi hiç görülmemiştir.
+6. Raporlanır: hata matrisi, ROC-AUC, öznitelik önemi, PCA grafiği. Ana problem uyanık/uykulu; üç sınıflı hâli ek sonuç.
+
+**Hedef:** görülmemiş kişilerde, uyanık/uykulu ayrımında doğruluk 0,70 civarı. Düşük görünmesi normaldir: veri setinin makalesinde
+insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışmalarda önce verinin nasıl bölündüğüne bakılmalı.
+
+### C. Sensörlerden kişi sayısı
+
+Sensörler sunumda olmayacağı için model, kişi sayısını **kameraların** ölçtüğü açık bir üniversite verisiyle eğitilir. Görevin tanımı
+("kameranın sayımı etiket olarak kullanılır") aynen korunur.
+
+1. Yalnızca `original` ölçümler kullanılır; veri setinin ara değerleri doldurulmuş sürümü kullanılmaz.
+2. Öznitelikler: CO₂, 10/20/30 dakikalık değişimi, günün en düşük değerine göre artışı, sıcaklık, nem, ışık, havalandırma ve
+   "havalandırmanın attığı CO₂" (kütle dengesi). Hepsi yalnızca geçmişe bakar. Saat ve gün **verilmez**; model ders programını ezberlerdi.
+3. 44 günün 9'u en baştan test için ayrılır. Ayarlar kalan 35 günde GridSearchCV + GroupKFold ile seçilir.
+4. Doğrusal, polinom, Ridge, Lasso, karar ağacı, RF ve SVR karşılaştırılır; ölçütler MAE, RMSE, R².
+
+**Hedef:** hep medyanı tahmin eden modele göre MAE'de en az %30 iyileşme.
+
+**Sonuç (22 Aralık):** hedef aşıldı. Seçilen model **SVR**.
+
+| Model | Doğrulama MAE | Test MAE | Test RMSE | Test R² |
+|---|---|---|---|---|
+| Hiç öğrenmeyen (medyan) | 5,50 | 6,33 | 13,41 | −0,20 |
+| Doğrusal regresyon | 4,13 | 4,23 | 7,83 | 0,59 |
+| Polinom (2. derece) | 3,67 | 3,99 | 7,75 | 0,60 |
+| Ridge | 4,11 | 4,23 | 7,84 | 0,59 |
+| Lasso | 4,05 | 4,28 | 7,97 | 0,58 |
+| Karar ağacı | 3,80 | 4,38 | 8,36 | 0,53 |
+| Random Forest | 3,48 | 3,81 | 7,56 | 0,62 |
+| **SVR** | **3,24** | **3,45** | 7,62 | 0,61 |
+
+- Işık sensörü çıkarılınca RF'nin hatası yalnızca 3,48'den 3,55'e çıkıyor; model "ışık yandı" kısayoluna yaslanmıyor.
+- Hiç görmediği bir odada hata artıyor (derslikte 5,89 → 6,35). Yeni bir binada yeniden eğitim gerekir.
+- Rastgele bölme aynı modeli olduğundan iyi gösteriyor: MAE 3,08; doğru yöntemle 3,81.
+- Mesai saatlerinde SVR'nin hatası 5,8 kişi; gece saatleri boş olduğu için genel ortalamayı düşürüyor. Sunumda ikisi de söylenmeli.
+
+### Canlı çalışma
+
+```
+Tapo C200 → YOLO26 (kişi) ─→ kisi_kamera
+                 └→ baş bölgesi → MediaPipe ─┬→ duygu modeli (A)
+                                             └→ 60 sn öznitelik → yorgunluk modeli (B)
+                        hepsi → dakikalık satır (görüntü kaydedilmez)
+
+C modeli canlı çalışmaz (sensör yok); sunumda test günlerinin gerçek kayıtları üzerinde gösterilir.
+```
+
+**Kamera sınırı:** hesapla, 48 piksellik bir yüz en fazla **yaklaşık 4–5 metreden** elde edilir (75° görüş açısı ya da 4 mm mercek ve
+1080p ile). Kişi sayımı tüm sınıfta, duygu ve yorgunluk yalnızca ön sıralarda çalışır. `kapsama` sütunu bunu açıkça gösterir.
+Sunum için kamera ilk sıralara yakın konmalıdır.
+
+---
+
+## 7. Takvim
+
+Sıra, uzun süren ve başkasını bekleten işler önce gelecek şekilde kuruldu.
+
+| Zaman | İş | Bitti sayılması için |
+|---|---|---|
+| **22 Ara gece** | C tamamlanır. A'nın geleneksel modelleri eğitilir. RLDD çıkarma işi Kaggle'da gece çalışmaya bırakılır | C tablosu dolu; Kaggle işi çalışıyor |
+| **23 Ara** | A: CNN ve transfer eğitimleri Kaggle GPU'sunda. Canlı kamera hattı yazılır | 8 sütunlu tablo dolu |
+| **24 Ara** öğlene kadar | B: pencereler, 6 model, kişi bazlı test | Hata matrisi, ROC, öznitelik önemi |
+| **24 Ara** öğleden sonra | FER2013 sınavı, model seçimi, C200 ile ilk canlı deneme | Üç metrede ifade ve yorgunluk okunuyor |
+| **25 Ara** öğlene kadar | Canlı birleştirme, C200 ile sınıf denemesi, YOLO karşılaştırması | 10 dakika kesintisiz çalışma |
+| **25 Ara** öğleden sonra | Model kartları, sunum görselleri, ekibe veri teslimi | Emine ve Hüseyin dosyayı okuyabiliyor |
+
+**Zaman yetmezse atılacaklar, sırayla:** LSTM → üç sınıflı yorgunluk → Xception → FER2013 sınavı.
+**Atılmayacaklar:** kişi/gün bazlı test, hiç öğrenmeyen model kıyası, 6. hafta tablosu.
+
+### Token ve kota kullanımı
+
+- Uzun işler (öznitelik çıkarma, CNN eğitimi) **Kaggle'da** çalışır; kota yenilenmesi beklenirken de sürer.
+- Her aşama kendi klasöründe, çıktısı dosyada biter. Oturum kesilirse kaldığı yerden devam edilir.
+- Eğitim günlükleri sohbete dökülmez, yalnızca özet tablo okunur. Alt ajan kullanılmaz.
+- Kaggle GPU'su yalnızca A'da kullanılır (haftalık hak yaklaşık 30 saat).
+
+### GitHub
+
+Toplu gönderim, üç nokta: **(1)** 23 Aralık sonu, **(2)** 24 Aralık sonu, **(3)** teslim. Her birinden önce onay alınır. GitHub web
+işleri Chrome eklentisine verilecek hazır metinle yapılır. Commit, PR ve belgelerde yalnızca Eren KADİROĞLU adı bulunur.
+
+### Klasör düzeni
+
+```
+aeroclass-ml/
+├─ duygu/        A: hazırlık, geleneksel, CNN, transfer
+├─ yorgunluk/    B: öznitelik çıkarma, modeller
+├─ kisi_sayisi/  C: temizlik, regresyon, UCI kıyası
+├─ canli/        kamera + duygu ve yorgunluk modelleri
+├─ sonuclar/     tablolar ve grafikler
+└─ docs/         plan, veri kaynakları, model kartları, etik
+```
+
+---
+
+## 8. Etik ve sorumluluk
+
+- Yüz görüntüsü **diske yazılmaz**, kimlik tanınmaz, kişi bazlı sonuç gösterilmez; yalnızca sınıf ortalaması saklanır.
+- Kamera karşısındaki herkesten yazılı açık rıza alınır (KVKK).
+- AB Yapay Zekâ Yasası, md. 5(1)(f), eğitim kurumlarında duygu çıkarımını tıbbi ve güvenlik istisnaları dışında yasaklar. Proje AB'de değil ve ders
+  çalışmasıdır, ancak bu sınır sunumda açıkça söylenmelidir.
+- Model **yüz ifadesini** sınıflandırır; kişinin gerçekte ne hissettiğini bilemez.
+
+---
+
+## 9. Riskler
+
+| Risk | Önlem |
+|---|---|
+| "Sensörünüz yok, C nasıl çalışıyor?" sorusu | Veri gerçek bir üniversite dersliğinden, etiket kameradan; test günlerinde gerçek kayıtla gösterilir |
+| RLDD'nin işlenmesi uzun sürer | Önce 2 videoda süre ölçülür; gerekirse her videonun ilk 5 dakikası alınır; son çare YawDD |
+| Model canlıda zayıf kalır | Renkli veri, C200 ile mesafe denemesi; sonuç neyse o raporlanır |
+| Kamera aynı anda iki programa akış vermez | 25 Aralık'tan önce denenir; gerekirse AeroClass sayım servisi o sırada durdurulur |
+
+## 10. Kaynaklar
+
+- [UTA-RLDD proje sayfası](https://sites.google.com/view/utarldd/home) · [Makale (Ghoddoosian ve ark., 2019)](https://arxiv.org/pdf/1904.07312)
+- [RAF-DB (Kaggle)](https://www.kaggle.com/datasets/shuvoalok/raf-db-dataset) · [FER2013 (Kaggle)](https://www.kaggle.com/datasets/msambare/fer2013) · [YawDD (Kaggle)](https://www.kaggle.com/datasets/enider/yawdd-dataset)
+- [UTA-RLDD (Kaggle)](https://www.kaggle.com/datasets/rishab260/uta-reallife-drowsiness-dataset) · [DDD (Kaggle)](https://www.kaggle.com/datasets/ismailnasri20/driver-drowsiness-dataset-ddd)
+- [UCI Room Occupancy Estimation](https://archive.ics.uci.edu/dataset/864/room+occupancy+estimation) · [SDU bina verisi](https://doi.org/10.6084/m9.figshare.9959417) · [makalesi](https://www.nature.com/articles/s41597-019-0274-4)
+- [RAF-DB üzerinde ResNet50 örneği](https://usman-khan707.github.io/project-pages/3-Explainable%20Facial%20Emotion.html)
+- [YOLO26 sonuçları](https://github.com/ultralytics/ultralytics) · [Tapo C200 özellikleri](https://www.tp-link.com/en/products/details/Tapo-C200.html)
+- [AB Yapay Zekâ Yasası, md. 5](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-5)

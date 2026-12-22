@@ -1,0 +1,10 @@
+Model,Doğrulama MAE,Eğitim MAE,Test MAE,Test RMSE,Test R2,Test MAE (mesai),Ayar
+Hiç öğrenmeyen (ortalama),7.233,7.225,7.684,12.266,-0.006,9.791,{}
+Hiç öğrenmeyen (medyan),5.497,5.5,6.326,13.407,-0.202,10.793,{}
+Doğrusal regresyon,4.126,3.892,4.227,7.829,0.59,6.421,{}
+Polinom (2. derece),3.672,3.426,3.994,7.754,0.598,6.224,"{""ridge__alpha"": 1000}"
+Ridge,4.109,3.891,4.231,7.838,0.589,6.441,"{""ridge__alpha"": 100}"
+Lasso,4.053,3.975,4.28,7.972,0.575,6.551,"{""lasso__alpha"": 0.5}"
+Karar ağacı,3.803,3.237,4.375,8.356,0.533,7.017,"{""max_depth"": 6, ""min_samples_leaf"": 50}"
+Random Forest,3.48,2.546,3.809,7.558,0.618,6.078,"{""max_depth"": 14, ""max_features"": 0.4, ""min_samples_leaf"": 15}"
+SVR,3.241,2.738,3.454,7.615,0.612,5.78,"{""svr__C"": 10, ""svr__gamma"": 0.03}"

@@ -1,0 +1,7 @@
+veri/
+modeller/
+.venv/
+__pycache__/
+*.pyc
+.env
+kaggle.json

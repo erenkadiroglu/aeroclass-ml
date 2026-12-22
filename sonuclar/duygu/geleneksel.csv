@@ -1,0 +1,6 @@
+Model,Çapraz doğrulama F1,Kesinlik,Hassasiyet,Doğruluk,F1 (macro),Ayar
+Hiç öğrenmeyen (en sık sınıf),0.08,0.055,0.143,0.386,0.08,{}
+Lojistik regresyon,0.521,0.506,0.57,0.624,0.518,"{""logisticregression__C"": 0.001}"
+KNN,0.466,0.581,0.464,0.636,0.499,"{""kneighborsclassifier__n_neighbors"": 5}"
+Random Forest,0.444,0.593,0.454,0.624,0.471,"{""randomforestclassifier__min_samples_leaf"": 8}"
+SVM (RBF),0.608,0.686,0.612,0.749,0.635,"{""svc__C"": 3, ""svc__gamma"": ""scale""}"
