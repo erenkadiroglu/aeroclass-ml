@@ -4,6 +4,7 @@ scikit-learn
 scikit-image
 joblib
 matplotlib
+pillow
 opencv-python
 mediapipe
 torch

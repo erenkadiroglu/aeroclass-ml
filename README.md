@@ -43,6 +43,15 @@ python yorgunluk/uzaktan.py --cikti veri/rldd_olcum
 
 CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.ipynb`](kaggle/duygu_derin.ipynb).
 
+## Canlı kamera
+
+```bash
+python canli/calistir.py --kaynak 0 --goster
+```
+
+Tapo C200 için `TAPO_URL` ortam değişkeni kullanılır (biçimi dosyanın başında). Şifre koda veya depoya yazılmaz.
+Dakikalık sonuçlar `veri/canli/dakika.csv` dosyasına yalnızca sayı olarak yazılır.
+
 ## Lisans
 
 AGPL-3.0. Veri setleri bu depoda bulunmaz; her birinin kendi koşulları geçerlidir.

@@ -31,7 +31,11 @@ CIKTI = KOK / "sonuclar" / "duygu"
 
 
 def hog_cikar(yol: str) -> np.ndarray:
-    g = cv2.resize(cv2.imread(yol, cv2.IMREAD_GRAYSCALE), (96, 96))
+    return hog_ozellik(cv2.imread(yol, cv2.IMREAD_GRAYSCALE))
+
+
+def hog_ozellik(gri: np.ndarray) -> np.ndarray:
+    g = cv2.resize(gri, (96, 96))
     return hog(g, orientations=9, pixels_per_cell=(12, 12), cells_per_block=(2, 2), block_norm="L2-Hys").astype(np.float32)
 
 

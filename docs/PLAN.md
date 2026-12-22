@@ -198,6 +198,22 @@ CNN ve transfer modellerinin geçmesi gereken çıta SVM'dir.
 **Hedef:** görülmemiş kişilerde, uyanık/uykulu ayrımında doğruluk 0,70 civarı. Düşük görünmesi normaldir: veri setinin makalesinde
 insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışmalarda önce verinin nasıl bölündüğüne bakılmalı.
 
+**Sonuç (23 Aralık), uyanık/uykulu, 48 kişi, 97 video, 1.800 pencere; test kişileri eğitimde yok:**
+
+| Model | Kesinlik | Hassasiyet | Doğruluk | F1 (macro) | ROC-AUC | Video doğruluğu |
+|---|---|---|---|---|---|---|
+| Hiç öğrenmeyen | 0,496 | 0,497 | 0,497 | 0,462 | 0,495 | 0,500 |
+| Naive Bayes | 0,728 | 0,671 | 0,672 | 0,650 | 0,750 | 0,688 |
+| Lojistik regresyon | 0,727 | 0,722 | 0,722 | 0,721 | **0,802** | 0,729 |
+| KNN | 0,704 | 0,702 | 0,702 | 0,701 | 0,774 | 0,708 |
+| Karar ağacı | 0,698 | 0,697 | 0,697 | 0,697 | 0,714 | **0,760** |
+| **Random Forest** | 0,723 | 0,723 | **0,723** | **0,723** | 0,775 | 0,750 |
+| SVM (RBF) | 0,708 | 0,705 | 0,705 | 0,704 | 0,790 | 0,719 |
+
+- Hedef (0,70) tutuldu. Lojistik regresyon, KNN, karar ağacı, RF ve SVM arasındaki farklar katlar arası sapmanın (0,03–0,07) içinde; "RF kesin en iyisi" denemez.
+- Canlıda RF kullanılır: F1'i en yüksek, katlar arası sapması düşük (0,03).
+- En önemli iki öznitelik göz kapanma süreleri: en uzun kapanma ve ortalama kapanma.
+
 ### C. Sensörlerden kişi sayısı
 
 Sensörler sunumda olmayacağı için model, kişi sayısını **kameraların** ölçtüğü açık bir üniversite verisiyle eğitilir. Görevin tanımı
