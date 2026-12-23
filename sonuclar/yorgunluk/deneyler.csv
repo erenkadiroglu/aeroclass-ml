@@ -1,0 +1,4 @@
+Deney,Pencere,Şans düzeyi,Doğruluk,F1 (macro)
+"Uyanık / uykulu, kişi bazlı",1800,0.5,0.701,0.701
+"Uyanık / uykulu, rastgele pencere (hatalı yöntem)",1800,0.5,0.853,0.853
+"Üç sınıf, kişi bazlı",2701,0.333,0.481,0.482

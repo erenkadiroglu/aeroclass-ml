@@ -213,6 +213,10 @@ insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışma
 - Hedef (0,70) tutuldu. Lojistik regresyon, KNN, karar ağacı, RF ve SVM arasındaki farklar katlar arası sapmanın (0,03–0,07) içinde; "RF kesin en iyisi" denemez.
 - Canlıda RF kullanılır: F1'i en yüksek, katlar arası sapması düşük (0,03).
 - En önemli iki öznitelik göz kapanma süreleri: en uzun kapanma ve ortalama kapanma.
+- **Rastgele bölme tuzağı:** aynı RF, pencereler rastgele bölünürse 0,853, kişiler ayrılırsa 0,701 doğruluk veriyor (ayar aranmadan).
+  Aradaki fark modelin yorgunluğu değil kişiyi tanımasından gelir; doğru sayı kişi bazlı olandır.
+- **Üç sınıf** (145 video, 2.701 pencere): doğruluk 0,481, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
+  problem uyanık/uykulu olarak kaldı.
 
 ### C. Sensörlerden kişi sayısı
 
