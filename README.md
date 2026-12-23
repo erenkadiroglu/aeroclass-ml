@@ -6,6 +6,7 @@ BİL 415 Makine Öğrenmesi dersi projesinin "insanlar ne durumda?" bölümü. H
 |---|---|---|---|
 | [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception |
 | [`yorgunluk/`](yorgunluk) | Uyanık mı, uykulu mu? | UTA-RLDD | Yüz noktaları + NB/LR/KNN/karar ağacı/RF/SVM |
+| [`dikkat/`](dikkat) | Odaklanmış mı, dikkati dağınık mı? | DAiSEE | Baş/göz hareketi + NB/LR/KNN/karar ağacı/RF/SVM |
 | [`kisi_sayisi/`](kisi_sayisi) | Sensörler kaç kişi diyor? | SDU üniversite binası; etiket: kamera sayımı | Doğrusal/polinom/Ridge/Lasso/karar ağacı/RF/SVR |
 
 Ayrıntılı plan: [docs/PLAN.md](docs/PLAN.md) · Veri kaynakları: [docs/VERI_KAYNAKLARI.md](docs/VERI_KAYNAKLARI.md)
@@ -32,6 +33,9 @@ python duygu/geleneksel.py
 python yorgunluk/egit.py --olcum veri/rldd_olcum
 ```
 ```bash
+python dikkat/egit.py --veri veri/daisee
+```
+```bash
 python -m pytest testler
 ```
 
@@ -39,6 +43,12 @@ UTA-RLDD ölçümlerini çıkarmak için (96 GB toptan indirilmez, videolar tek 
 
 ```bash
 python yorgunluk/uzaktan.py --cikti veri/rldd_olcum
+```
+
+DAiSEE ölçümleri (15 GB) de aynı yolla çıkarılır:
+
+```bash
+python dikkat/olcum.py --cikti veri/daisee
 ```
 
 CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.ipynb`](kaggle/duygu_derin.ipynb).

@@ -39,6 +39,7 @@ def _ear(n: np.ndarray, i: tuple[int, ...]) -> float:
 class YuzOlcer:
     def __init__(self, model: Path, video: bool = True) -> None:
         self.video = video
+        self.ham: list[float] | None = None  # son karenin baş açıları + 52 yüz kası skoru (dikkat modeli kullanır)
         self._d = vision.FaceLandmarker.create_from_options(
             vision.FaceLandmarkerOptions(
                 base_options=BaseOptions(model_asset_path=str(model)),
@@ -56,6 +57,7 @@ class YuzOlcer:
         """(SUTUNLAR sırasında ölçümler, piksel cinsinden 478 nokta). Yüz yoksa ölçümler NaN."""
         g = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
         s = self._d.detect_for_video(g, int(t * 1000)) if self.video else self._d.detect(g)
+        self.ham = None
         if not s.face_landmarks:
             return [t, 0] + [math.nan] * 8, None
         y, x = bgr.shape[:2]
@@ -65,6 +67,7 @@ class YuzOlcer:
         yaw = math.degrees(math.atan2(-r[2, 0], math.hypot(r[0, 0], r[1, 0])))
         pitch = math.degrees(math.atan2(r[2, 1], r[2, 2]))
         roll = math.degrees(math.atan2(r[1, 0], r[0, 0]))
+        self.ham = [yaw, pitch, roll, *(c.score for c in s.face_blendshapes[0])]
         a = np.linalg.norm
         mar = float(a(n[AGIZ[1]] - n[AGIZ[3]]) / (a(n[AGIZ[0]] - n[AGIZ[2]]) + 1e-6))
         kapali = (b.get("eyeBlinkLeft", 0.0) + b.get("eyeBlinkRight", 0.0)) / 2

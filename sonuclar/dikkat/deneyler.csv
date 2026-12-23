@@ -1,0 +1,7 @@
+Deney,ROC-AUC
+"Kullanılan öznitelikler, kişi bazlı",0.735
+"+ başın mutlak açısı, kişi bazlı",0.734
+Rastgele bölme (yanlış yöntem),0.757
+"Sıkılma yüksek (>=2), kişi bazlı",0.672
+"Kafa karışıklığı yüksek (>=2), kişi bazlı",0.625
+"Hayal kırıklığı yüksek (>=2), kişi bazlı",0.637

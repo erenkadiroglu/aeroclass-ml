@@ -169,7 +169,28 @@ def duygu() -> None:
     matris(b, "3_hata_matrisi", np.loadtxt(KOK / b / f"hata_matrisi_{secilen}.csv", delimiter=","), DUYGULAR, ad[secilen])
 
 
+def dikkat() -> None:
+    b = "dikkat"
+    m = pd.read_csv(KOK / b / "modeller.csv")
+    d = m[m.Model != "Hiç öğrenmeyen"]
+    secilen = pd.read_csv(KOK / b / "secilen.csv").secilen[0]
+    cubuk(b, "1_modeller", d.Model.tolist(), d["Test ROC-AUC"].tolist(), "Dikkati dağınık mı? Hiç görülmemiş 21 kişi", "ROC-AUC · mavi: doğrulama kümesine göre seçilen model", (secilen,), cizgi=(0.5, "Şans: 0,50"), sag=1.25)
+    matris(b, "2_hata_matrisi", np.loadtxt(KOK / b / "hata_matrisi.csv", delimiter=","), ["Odaklanmış", "Dağınık"], "Hangi durum karışıyor?")
+    e = pd.read_csv(KOK / "yorgunluk" / "canli_esik.csv")
+    f, a = plt.subplots(figsize=(8, 4.6))
+    for s, r, ad in (("Yakalanan uykulu (RLDD)", MAVI, "Yakalanan uykulu"), ("Uykulu denen ilgili kişi (DAiSEE)", TURUNCU, "Yanlış alarm")):
+        a.plot(e["Eşik"], 100 * e[s], color=r, lw=2, marker="o", ms=8)
+        a.text(e["Eşik"].iloc[-1] + 0.008, 100 * e[s].iloc[-1], f"{ad} %{100 * e[s].iloc[-1]:.0f}", color=YAZI, va="center")
+    a.set(xticks=e["Eşik"], xlim=(0.48, 0.92), ylim=(0, 80), xlabel="Yorgunluk eşiği (canlıda 0,8)", ylabel="Kişi / pencere (%)")
+    a.xaxis.set_major_formatter(lambda v, _: tr(v))
+    a.grid(axis="y", color=IZGARA, lw=0.8)
+    a.tick_params(length=0)
+    a.set_title("'Uykulu' eşiği neden 0,8?")
+    kaydet(f, "yorgunluk", "7_canli_esik")
+
+
 if __name__ == "__main__":
     kisi_sayisi()
     yorgunluk()
     duygu()
+    dikkat()

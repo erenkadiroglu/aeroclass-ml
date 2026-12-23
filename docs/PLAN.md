@@ -16,6 +16,7 @@ Bu bölüm tek soruya cevap verir: **Sınıftaki insanlar şu an ne durumda?**
 |---|---|---|---|---|
 | A | Duygu | Sınıflandırma, CNN + transfer öğrenme | Yüz görüntüsü | 7 ifade sınıfı |
 | B | Yorgunluk | Sınıflandırma, SVM / RF | Yüz noktalarından çıkarılan öznitelikler | Uyanık / uykulu ve olasılığı |
+| D | Dikkat (23 Aralık'ta eklendi) | Sınıflandırma, ders modelleri | Baş, bakış ve yüz kası hareketi | Odaklanmış / dikkati dağınık |
 | C | Sensörden kişi sayısı | Regresyon | CO₂, sıcaklık, nem, ışık, havalandırma | Kişi sayısı (etiket: kameranın sayımı) |
 
 **Enerji** ayrı bir model değildir: `enerji = 1 − yorgunluk olasılığı`. Elle yazılmış bir formül değil, B modelinin çıktısıdır.
@@ -34,7 +35,8 @@ epoch sn), böylece tablolar doğrudan birleşir.
 | `kisi_sensor` | C modelinin tahmini (canlıda boş; sensör yok) | — |
 | `yuz_sayisi`, `kapsama` | Analiz edilen yüz ve bunun kişi sayısına oranı | Emine (güvenilmez dakikaları elemek için) |
 | `ifade_*` (7 sütun) | İfade dağılımı, toplamı 1 | Emine |
-| `yorgunluk`, `enerji` | Ortalama olasılık, 0–1 | Emine: "ortamın dikkate etkisi" regresyonunun hedefi |
+| `yorgunluk`, `enerji` | Ortalama olasılık, 0–1 | Emine |
+| `odaklanmis`, `dikkati_daginik`, `uykulu` | Yüzü okunan kişilerdeki oran, toplamı 1 | Emine: "ortamın dikkate etkisi" regresyonunun hedefi |
 
 > **Emine için uyarı:** CO₂ tahmininde `kisi_kamera` kullanılmalı. `kisi_sensor` zaten CO₂'den hesaplandığı için onunla
 > CO₂ tahmin etmek döngü oluşturur ve sonucu yapay olarak iyi gösterir.
@@ -237,6 +239,52 @@ insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışma
 - **Üç sınıf** (145 video, 2.701 pencere): doğruluk 0,481, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
   problem uyanık/uykulu olarak kaldı.
 
+### D. Dikkat: odaklanmış mı, dikkati dağınık mı?
+
+Yüz ifadesi (A) sınıf için dolaylı bir bilgidir; "odaklanmış / dikkati dağınık / uykulu" doğrudan işe yarar. "Uykulu" B modelinden gelir.
+
+1. Veri DAiSEE: ders videosu izleyen kişilerin 10 saniyelik klipleri. **Dikkati dağınık** = etiketi "ilgi çok düşük" veya "düşük" olan klip.
+2. MediaPipe saniyede 6 kare ölçer: baş açıları ve 52 yüz kası skoru (bakış yönü dâhil). Video saklanmaz.
+3. 64 öznitelik çıkarılır. Başın ve bakışın **mutlak açısı kullanılmaz**: kameranın yüksekliğini anlatır ve başarıyı artırmıyor (0,734 / 0,735).
+4. Veri setinin resmî ayrımı: 69 eğitim, 19 doğrulama, 21 test kişisi; ortak kişi yok. Ayar eğitimde, model ve eşik doğrulamada seçilir.
+5. Düşük ilgi klipleri az (testte %5). "Hep odaklanmış" diyen model %95 doğruluk alır; bu yüzden ana ölçüt **ROC-AUC**.
+
+**Sonuç (23 Aralık), 21 test kişisi, 1.784 klip:**
+
+| Model | Doğrulama AUC | Test ROC-AUC | Dengeli doğruluk |
+|---|---|---|---|
+| Hiç öğrenmeyen | 0,500 | 0,500 | 0,500 |
+| Naive Bayes | 0,685 | 0,738 | 0,691 |
+| Lojistik regresyon | 0,719 | **0,793** | **0,709** |
+| KNN | 0,670 | 0,718 | 0,679 |
+| Karar ağacı | 0,624 | 0,684 | 0,691 |
+| **Random Forest (seçilen)** | **0,720** | 0,755 | 0,697 |
+| SVM (RBF) | 0,704 | 0,758 | 0,686 |
+
+- RF ve lojistik regresyon doğrulamada fiilen eşit. Seçim kuralı doğrulama olduğu için RF seçildi; testte lojistik regresyonun yüksek
+  çıkması seçimi değiştirmez. RF'nin test AUC'si için %95 güven aralığı 0,66–0,82 (kişiler yeniden örneklenerek).
+- **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %35'ini yakalar, diğerlerinin %6,5'ine yanlış alarm verir. Düşük ilgi seyrek olduğu
+  için uyarıların yalnızca %22'si doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
+- Rastgele bölme 0,757, kişi bazlı bölme 0,735 verir: model kişiyi değil davranışı öğreniyor.
+- Mutlak açı çıkarma kararı teste değil eğitim ve doğrulama kişilerine bakılarak verildi; ancak test kümesi ilk öznitelik setiyle bir kez
+  ölçülmüştü (RF 0,777, lojistik regresyon 0,788). Sonuç ilk ölçümden iyi değil, benzer.
+- "Sıkılma" (0,672), "kafa karışıklığı" (0,625) ve "hayal kırıklığı" (0,637) daha zayıf olduğu için canlıya eklenmedi.
+- **Sınır:** açılar kişinin kendi 10 saniyelik ortasına göre ölçülür; başını uzun süre kıpırdatmadan yana çeviren kişi kaçırılabilir.
+- **Elenen aday:** gerçek sınıf videolarından davranış etiketleri (ResNet50 öznitelikleri + lojistik regresyon). Videolarda yalnızca 3 öğrenci grubu var;
+  rastgele bölmede F1 0,689, görülmemiş grupta 0,380 (`dikkat/sinif_denemesi.py`).
+
+**"Uykulu" eşiği 0,8:** canlı hat DAiSEE videosuyla sınanınca, 0,5 eşiğinin dersi ilgiyle izleyen kişilere de "uykulu" dediği görüldü
+(`yorgunluk/esik.py`, 38 kişi):
+
+| Eşik | Yakalanan uykulu (RLDD, kişi bazlı) | Yanlış alarm (RLDD, uyanık) | "Uykulu" denen ilgili kişi (DAiSEE) |
+|---|---|---|---|
+| 0,5 | %70 | %25 | %45 |
+| 0,6 | %62 | %16 | %37 |
+| 0,7 | %51 | %11 | %24 |
+| 0,8 | %39 | %8 | %3 |
+
+Bedeli: uykuluların yalnızca %39'u yakalanır. Ekrandaki yorgunluk yüzdesi eşikten bağımsız olarak gösterilmeye devam eder.
+
 ### C. Sensörlerden kişi sayısı
 
 Sensörler sunumda olmayacağı için model, kişi sayısını **kameraların** ölçtüğü açık bir üniversite verisiyle eğitilir. Görevin tanımı
@@ -273,7 +321,8 @@ Sensörler sunumda olmayacağı için model, kişi sayısını **kameraların** 
 ```
 Tapo C200 → YOLO26 (kişi) ─→ kisi_kamera
                  └→ baş bölgesi → MediaPipe ─┬→ duygu modeli (A)
-                                             └→ 60 sn öznitelik → yorgunluk modeli (B)
+                                             ├→ 60 sn öznitelik → yorgunluk modeli (B) ─┐
+                                             └→ 10 sn öznitelik → dikkat modeli (D) ────┴→ odaklanmış / dağınık / uykulu
                         hepsi → dakikalık satır (görüntü kaydedilmez)
 
 C modeli canlı çalışmaz (sensör yok); sunumda test günlerinin gerçek kayıtları üzerinde gösterilir.
@@ -320,7 +369,8 @@ aeroclass-ml/
 ├─ duygu/        A: hazırlık, geleneksel, CNN, transfer
 ├─ yorgunluk/    B: öznitelik çıkarma, modeller
 ├─ kisi_sayisi/  C: temizlik, regresyon, UCI kıyası
-├─ canli/        kamera + duygu ve yorgunluk modelleri
+├─ dikkat/       D: ölçüm, öznitelikler, modeller
+├─ canli/        kamera + duygu, yorgunluk ve dikkat modelleri
 ├─ sonuclar/     tablolar ve grafikler
 └─ docs/         plan, veri kaynakları, model kartları, etik
 ```

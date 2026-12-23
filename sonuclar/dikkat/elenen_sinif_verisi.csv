@@ -1,0 +1,4 @@
+Model,Görülmemiş grup: dengeli doğruluk,Görülmemiş grup: F1,Rastgele bölme: F1
+Hiç öğrenmeyen,0.333,0.269,0.269
+Lojistik regresyon,0.391,0.38,0.689
+SVM (RBF),0.331,0.321,0.707
