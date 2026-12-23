@@ -180,6 +180,20 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 Seçilen model **VGG19**: doğrulama F1'i en yüksek (0,789). Hedef aşıldı. En zayıf sınıflar korkmuş ve iğrenmiş (ikisinde de %59).
 ResNet50 20 turun sonunda hâlâ öğreniyordu (eğitim kaybı 1,19; VGG19'da 0,62), yani bu tarifle yetersiz eğitildi.
 
+**ResNet50 uzun eğitim** (40 tur, öğrenme hızı 3e-4): doğrulama F1 0,763, test doğruluğu **0,823**, F1 0,745. Yani düşük sonuç modelden
+değil eğitim süresinden kaynaklanıyordu. Diğer modeller bu tarifle eğitilmediği için ana tabloya konmadı. Seçim değişmedi (VGG19: 0,789).
+
+**Dış sınav, FER2013** (7.178 fotoğraf; 48×48, gri; en sık sınıf 0,247):
+
+| Model | RAF-DB | FER2013 | FER2013 F1 |
+|---|---|---|---|
+| SVM (HOG) | 0,749 | 0,291 | 0,209 |
+| CNN | 0,795 | 0,466 | 0,390 |
+| Xception | 0,837 | 0,488 | 0,403 |
+| **VGG19** | **0,859** | **0,499** | **0,422** |
+
+Sıralama aynı kaldı, ama başarı farklı koşullarda belirgin düşüyor. Canlı kamerada RAF-DB'deki doğruluk beklenmemelidir.
+
 **Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. (Bağımsız bir öğrenci projesi ResNet50 ile 0,84 doğruluk bildiriyor.)
 
 ### B. Yorgunluk

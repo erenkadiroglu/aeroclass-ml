@@ -1,0 +1,5 @@
+Model,Fotoğraf,Doğruluk,F1 (macro)
+SVM (HOG),7178,0.291,0.209
+CNN,7178,0.466,0.390
+Xception,7178,0.488,0.403
+VGG19,7178,0.499,0.422

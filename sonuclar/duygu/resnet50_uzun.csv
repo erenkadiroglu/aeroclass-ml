@@ -1,0 +1,2 @@
+Model,Doğrulama F1,Kesinlik,Hassasiyet,Doğruluk,F1 (macro),Parametre (M),Süre (dk)
+resnet50,0.763,0.743,0.747,0.823,0.745,23.522,20.201
