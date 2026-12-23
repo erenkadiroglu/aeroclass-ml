@@ -93,7 +93,7 @@ def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
     agirlik = torch.tensor((say.sum() / (7 * say)) ** 0.5, dtype=torch.float32, device=cihaz)  # karekök: aşırı ağırlığı yumuşatır
     kayip = nn.CrossEntropyLoss(agirlik, label_smoothing=0.1)
     ag = (KucukCNN() if timm_adi is None else timm.create_model(timm_adi, pretrained=not a.deneme, num_classes=7, drop_rate=0.3)).to(cihaz)
-    asamalar = [("sıfırdan", a.epoch_cnn, 1e-3, False)] if timm_adi is None else [("yalnızca son katman", a.epoch_bas, 1e-3, True), ("tüm ağ", a.epoch_ince, 1e-4, False)]
+    asamalar = [("sıfırdan", a.epoch_cnn, 1e-3, False)] if timm_adi is None else [("yalnızca son katman", a.epoch_bas, 1e-3, True), ("tüm ağ", a.epoch_ince, a.hiz_ince, False)]
     en_iyi, durum, gecmis, basla = -1.0, None, [], time.time()
     for asama, epoch, hiz, dondur in asamalar:
         if epoch == 0:
@@ -153,6 +153,7 @@ def main() -> None:
     a.add_argument("--epoch-cnn", type=int, default=60)
     a.add_argument("--epoch-bas", type=int, default=3)
     a.add_argument("--epoch-ince", type=int, default=20)
+    a.add_argument("--hiz-ince", type=float, default=1e-4)
     a.add_argument("--sabir", type=int, default=8)
     a.add_argument("--isci", type=int, default=4)
     a.add_argument("--deneme", action="store_true", help="kod sınaması: 40'ar görüntü, 1 epoch, ön eğitim yok")

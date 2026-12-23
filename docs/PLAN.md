@@ -163,7 +163,7 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 5. Seçilen model FER2013'te hiç eğitilmeden sınanır: başka veride ne kadar düşüyor?
 6. Canlı sınav: ekip üyeleri Tapo C200 önünde 2, 3, 4 ve 5 metrede ifade gösterir; yalnızca test için kullanılır.
 
-**Ara sonuç (22 Aralık), RAF-DB testi, HOG + PCA:**
+**Sonuç (23 Aralık), RAF-DB testi, 3.068 fotoğraf (ilk dört model HOG + PCA ile):**
 
 | Model | Kesinlik | Hassasiyet | Doğruluk | F1 (macro) |
 |---|---|---|---|---|
@@ -171,9 +171,14 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 | Lojistik regresyon | 0,506 | 0,570 | 0,624 | 0,518 |
 | KNN | 0,581 | 0,464 | 0,636 | 0,499 |
 | Random Forest | 0,593 | 0,454 | 0,624 | 0,471 |
-| **SVM (RBF)** | **0,686** | **0,612** | **0,749** | **0,635** |
+| SVM (RBF) | 0,686 | 0,612 | 0,749 | 0,635 |
+| CNN (sıfırdan) | 0,726 | 0,701 | 0,795 | 0,706 |
+| **VGG19** | **0,793** | **0,784** | **0,859** | **0,786** |
+| ResNet50 | 0,616 | 0,639 | 0,729 | 0,626 |
+| Xception | 0,757 | 0,753 | 0,837 | 0,753 |
 
-CNN ve transfer modellerinin geçmesi gereken çıta SVM'dir.
+Seçilen model **VGG19**: doğrulama F1'i en yüksek (0,789). Hedef aşıldı. En zayıf sınıflar korkmuş ve iğrenmiş (ikisinde de %59).
+ResNet50 20 turun sonunda hâlâ öğreniyordu (eğitim kaybı 1,19; VGG19'da 0,62), yani bu tarifle yetersiz eğitildi.
 
 **Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. (Bağımsız bir öğrenci projesi ResNet50 ile 0,84 doğruluk bildiriyor.)
 

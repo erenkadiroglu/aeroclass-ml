@@ -22,7 +22,8 @@ class DuyguModeli:
             b = json.loads(yol.with_suffix(".json").read_text(encoding="utf-8"))
             assert b["siniflar"] == SINIFLAR, "sınıf sırası farklı"
             self.boyut, self.ort, self.sapma = b["boyut"], np.float32(b["ortalama"]), np.float32(b["sapma"])
-            self.oturum, self.svm = ort.InferenceSession(str(yol)), None
+            var = [s for s in ("CUDAExecutionProvider", "CPUExecutionProvider") if s in ort.get_available_providers()]
+            self.oturum, self.svm = ort.InferenceSession(str(yol), providers=var), None
         else:
             import joblib
 
@@ -36,12 +37,16 @@ class DuyguModeli:
 
             return np.eye(7)[int(self.svm.predict(hog_ozellik(cv2.cvtColor(yuz_bgr, cv2.COLOR_BGR2GRAY))[None])[0])]
         g = cv2.cvtColor(cv2.resize(yuz_bgr, (self.boyut, self.boyut), interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
-        x = ((g.astype(np.float32) / 255 - self.ort) / self.sapma).transpose(2, 0, 1)[None]
-        s = self.oturum.run(None, {"yuz": x.astype(np.float32)})[0][0]
+        x = ((g.astype(np.float32) / 255 - self.ort) / self.sapma).transpose(2, 0, 1)
+        x = np.stack([x, x[:, :, ::-1]]).astype(np.float32)  # eğitimdeki test gibi: yüz ve aynası birlikte okunur
+        s = self.oturum.run(None, {"yuz": x})[0].mean(0)
         s = np.exp(s - s.max())
         return s / s.sum()
 
 
 def varsayilan() -> Path:
-    onnx = sorted((KOK / "modeller").glob("duygu_*.onnx"))
-    return onnx[0] if onnx else KOK / "modeller" / "duygu_hog_svm.joblib"
+    """Doğrulama kümesindeki sıraya göre eldeki en iyi model."""
+    for ad in ("vgg19.onnx", "xception.onnx", "cnn.onnx"):
+        if (yol := KOK / "modeller" / f"duygu_{ad}").exists():
+            return yol
+    return KOK / "modeller" / "duygu_hog_svm.joblib"

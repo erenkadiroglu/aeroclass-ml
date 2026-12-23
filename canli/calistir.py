@@ -83,6 +83,7 @@ class Kisi:
     olcum: deque = field(default_factory=deque)
     duygu: deque = field(default_factory=lambda: deque(maxlen=8))
     son_duygu: float = -9.0
+    duygu_isi: Future | None = None
     son_yorgun: float = -9.0
     yorgun: float | None = None
     yuz_son: float = -9.0
@@ -111,6 +112,7 @@ class Analiz:
         self.sayi, self.son_yolo = 0, -99.0
         self.aralik, self.bekle, self.taze = yolo_aralik, bekle, max(1.5, 2.5 * yolo_aralik)
         self.havuz = ThreadPoolExecutor(1)
+        self.duygu_havuzu = ThreadPoolExecutor(1)  # ağır model, göz ölçümünü yavaşlatmasın
         self.is_: Future | None = None
 
     def kisi_bul(self, kare: np.ndarray, t: float) -> None:
@@ -145,10 +147,13 @@ class Analiz:
         if n is None:
             return
         k.yuz_son = t
-        if t - k.son_duygu >= 0.25:
+        if k.duygu_isi and (self.bekle or k.duygu_isi.done()):
+            k.duygu.append(k.duygu_isi.result())
+            k.duygu_isi = None
+        if k.duygu_isi is None and t - k.son_duygu >= 0.25:
             n = n / o
             yuz = hizala(bolge, n[list(SAG_GOZ)].mean(0), n[list(SOL_GOZ)].mean(0), n[list(AGIZ)].mean(0))
-            k.duygu.append(self.duygu.olasilik(yuz))
+            k.duygu_isi = self.duygu_havuzu.submit(self.duygu.olasilik, yuz)
             k.son_duygu = t
         if t - k.son_yorgun >= 5:
             k.son_yorgun, k.yorgun = t, self.yorgunluk(k)
@@ -169,6 +174,7 @@ class Analiz:
 
     def kapat(self) -> None:
         self.havuz.shutdown()
+        self.duygu_havuzu.shutdown()
         for k in self.kisiler.values():
             k.olcer.kapat()
 
