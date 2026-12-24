@@ -1,0 +1,18 @@
+Ölçüm,Uykuyu ayırma (AUC),Ortamı ayırma (AUC)
+ear_ort,0.783,0.695
+ear_std,0.797,0.619
+ear_p10,0.779,0.696
+perclos,0.783,0.622
+kirpma_dk,0.7,0.593
+kirpma_ort_sn,0.792,0.602
+kirpma_enuzun_sn,0.815,0.632
+goz_kapali_ort,0.739,0.608
+mar_ort,0.58,0.737
+mar_std,0.583,0.755
+esneme_sn_orani,0.532,0.501
+cene_ort,0.541,0.579
+pitch_ort,0.578,0.642
+pitch_std,0.583,0.646
+yaw_std,0.506,0.593
+roll_std,0.58,0.753
+bas_hareketi,0.579,0.77

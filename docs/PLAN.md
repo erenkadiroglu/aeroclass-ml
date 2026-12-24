@@ -212,31 +212,37 @@ Sıralama aynı kaldı, ama başarı farklı koşullarda belirgin düşüyor. Ca
 | Baş eğimi ortalaması, sapması | Öne düşme, sallanma |
 
 3. Göz açıklığı kişiden kişiye değiştiği için her pencere, o kişinin etiketsiz ölçümlerine göre normalleştirilir.
-4. NB, LR, KNN, karar ağacı, **RF, SVM** karşılaştırılır; GridSearchCV iç döngüde de kişileri ayırır (`GroupKFold`).
+4. NB, LR, KNN, karar ağacı, **RF, SVM** ve üçünün oylaması karşılaştırılır; GridSearchCV iç döngüde de kişileri ayırır (`GroupKFold`).
 5. Test, veri setinin kendi 4 katıyla: her turda 12 kişi hiç görülmemiştir.
 6. Raporlanır: hata matrisi, ROC-AUC, öznitelik önemi, PCA grafiği. Ana problem uyanık/uykulu; üç sınıflı hâli ek sonuç.
 
 **Hedef:** görülmemiş kişilerde, uyanık/uykulu ayrımında doğruluk 0,70 civarı. Düşük görünmesi normaldir: veri setinin makalesinde
 insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışmalarda önce verinin nasıl bölündüğüne bakılmalı.
 
-**Sonuç (23 Aralık), uyanık/uykulu, 48 kişi, 97 video, 1.800 pencere; test kişileri eğitimde yok:**
+**Sonuç (24 Aralık), uyanık/uykulu, 48 kişi, 97 video, 1.800 pencere; test kişileri eğitimde yok:**
 
-| Model | Kesinlik | Hassasiyet | Doğruluk | F1 (macro) | ROC-AUC | Video doğruluğu |
+| Model | Doğruluk | F1 (macro) | ROC-AUC | 2 dk doğruluk | 2 dk ROC-AUC | Video doğruluğu |
 |---|---|---|---|---|---|---|
-| Hiç öğrenmeyen | 0,496 | 0,497 | 0,497 | 0,462 | 0,495 | 0,500 |
-| Naive Bayes | 0,728 | 0,671 | 0,672 | 0,650 | 0,750 | 0,688 |
-| Lojistik regresyon | 0,727 | 0,722 | 0,722 | 0,721 | **0,802** | 0,729 |
-| KNN | 0,704 | 0,702 | 0,702 | 0,701 | 0,774 | 0,708 |
-| Karar ağacı | 0,698 | 0,697 | 0,697 | 0,697 | 0,714 | **0,760** |
-| **Random Forest** | 0,723 | 0,723 | **0,723** | **0,723** | 0,775 | 0,750 |
-| SVM (RBF) | 0,708 | 0,705 | 0,705 | 0,704 | 0,790 | 0,719 |
+| Hiç öğrenmeyen | 0,497 | 0,462 | 0,495 | 0,497 | 0,495 | 0,500 |
+| Naive Bayes | 0,651 | 0,616 | 0,741 | 0,656 | 0,765 | 0,656 |
+| **Lojistik regresyon (seçilen)** | **0,752** | **0,750** | **0,816** | **0,767** | **0,828** | **0,760** |
+| KNN | 0,686 | 0,686 | 0,763 | 0,686 | 0,772 | 0,698 |
+| Karar ağacı | 0,723 | 0,722 | 0,764 | 0,745 | 0,783 | 0,771 |
+| Random Forest | 0,702 | 0,702 | 0,777 | 0,708 | 0,788 | 0,750 |
+| SVM (RBF) | 0,722 | 0,719 | 0,812 | 0,731 | 0,821 | 0,729 |
+| Oylama (LR+RF+SVM) | 0,751 | 0,750 | 0,811 | 0,754 | 0,819 | 0,750 |
 
-- Hedef (0,70) tutuldu. Lojistik regresyon, KNN, karar ağacı, RF ve SVM arasındaki farklar katlar arası sapmanın (0,03–0,07) içinde; "RF kesin en iyisi" denemez.
-- Canlıda RF kullanılır: F1'i en yüksek, katlar arası sapması düşük (0,03).
-- En önemli iki öznitelik göz kapanma süreleri: en uzun kapanma ve ortalama kapanma.
-- **Rastgele bölme tuzağı:** aynı RF, pencereler rastgele bölünürse 0,853, kişiler ayrılırsa 0,701 doğruluk veriyor (ayar aranmadan).
+- Hedef (0,70) tutuldu. "2 dk" sütunları, kararı art arda üç pencerenin ortalamasıyla verir; canlıda da böyle yapılır.
+- Canlıda **lojistik regresyon** kullanılır: kişi bazlı ROC-AUC'si en yüksek, üstelik en sade model. SVM ve oylama çok yakın; aradaki fark
+  katlar arası sapmanın (0,05) içinde, bu yüzden "kesin en iyisi" denemez. Model aynı 48 kişiye bakılarak seçildiği için sonuç biraz iyimser olabilir.
+- **Ortam kayması:** ilk sürüm 17 öznitelik kullanıyordu ve yeni bir ortamda uyanık kişilere sık sık "uykulu" diyordu. Her özniteliğin iki veri setinin
+  uyanık kişilerini ne kadar ayırdığı ölçüldü (`sonuclar/yorgunluk/ortam_kaymasi.csv`). Ortamı 0,65'ten iyi ayıran 6 öznitelik çıkarıldı: göz açıklığının
+  ortalaması ve alt ucu, ağız açıklığının ortalaması ve sapması, baş hareketi, baş yatması. Seçim 38 kişiyle yapıldı, etkisi **başka 64 kişide** doğrulandı: 0,5 eşiğinde
+  yanlış "uykulu" oranı %39'dan %25'e indi, RLDD başarısı düşmedi.
+- Random Forest'a göre en önemli iki öznitelik en uzun göz kapanması ve göz açıklığının değişkenliği.
+- **Rastgele bölme tuzağı:** aynı RF, pencereler rastgele bölünürse 0,834, kişiler ayrılırsa 0,695 doğruluk veriyor (ayar aranmadan).
   Aradaki fark modelin yorgunluğu değil kişiyi tanımasından gelir; doğru sayı kişi bazlı olandır.
-- **Üç sınıf** (145 video, 2.701 pencere): doğruluk 0,481, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
+- **Üç sınıf** (145 video, 2.701 pencere): doğruluk 0,455, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
   problem uyanık/uykulu olarak kaldı.
 
 ### D. Dikkat: odaklanmış mı, dikkati dağınık mı?
@@ -249,22 +255,23 @@ Yüz ifadesi (A) sınıf için dolaylı bir bilgidir; "odaklanmış / dikkati da
 4. Veri setinin resmî ayrımı: 69 eğitim, 19 doğrulama, 21 test kişisi; ortak kişi yok. Ayar eğitimde, model ve eşik doğrulamada seçilir.
 5. Düşük ilgi klipleri az (testte %5). "Hep odaklanmış" diyen model %95 doğruluk alır; bu yüzden ana ölçüt **ROC-AUC**.
 
-**Sonuç (23 Aralık), 21 test kişisi, 1.784 klip:**
+**Sonuç (24 Aralık), 21 test kişisi, 1.784 klip:**
 
 | Model | Doğrulama AUC | Test ROC-AUC | Dengeli doğruluk |
 |---|---|---|---|
 | Hiç öğrenmeyen | 0,500 | 0,500 | 0,500 |
 | Naive Bayes | 0,685 | 0,738 | 0,691 |
-| Lojistik regresyon | 0,719 | **0,793** | **0,709** |
+| Lojistik regresyon | 0,719 | 0,793 | 0,709 |
 | KNN | 0,670 | 0,718 | 0,679 |
 | Karar ağacı | 0,624 | 0,684 | 0,691 |
-| **Random Forest (seçilen)** | **0,720** | 0,755 | 0,697 |
+| Random Forest | 0,720 | 0,755 | 0,697 |
 | SVM (RBF) | 0,704 | 0,758 | 0,686 |
+| **Oylama: LR + RF (seçilen)** | **0,731** | **0,797** | **0,710** |
 
-- RF ve lojistik regresyon doğrulamada fiilen eşit. Seçim kuralı doğrulama olduğu için RF seçildi; testte lojistik regresyonun yüksek
-  çıkması seçimi değiştirmez. RF'nin test AUC'si için %95 güven aralığı 0,66–0,82 (kişiler yeniden örneklenerek).
-- **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %35'ini yakalar, diğerlerinin %6,5'ine yanlış alarm verir. Düşük ilgi seyrek olduğu
-  için uyarıların yalnızca %22'si doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
+- Seçim doğrulama kümesine göre yapılır. Oylama iki modelin olasılıklarını ortalar; test AUC'si için %95 güven aralığı 0,70–0,86
+  (kişiler yeniden örneklenerek). Oylama, tekli modellerin test sonuçları görüldükten sonra eklendi; lojistik regresyona üstünlüğü testte çok küçük.
+- **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %39'unu yakalar, diğerlerinin %6,4'üne yanlış alarm verir. Düşük ilgi seyrek olduğu
+  için uyarıların yalnızca %24'ü doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
 - Rastgele bölme 0,757, kişi bazlı bölme 0,735 verir: model kişiyi değil davranışı öğreniyor.
 - Mutlak açı çıkarma kararı teste değil eğitim ve doğrulama kişilerine bakılarak verildi; ancak test kümesi ilk öznitelik setiyle bir kez
   ölçülmüştü (RF 0,777, lojistik regresyon 0,788). Sonuç ilk ölçümden iyi değil, benzer.
@@ -273,17 +280,18 @@ Yüz ifadesi (A) sınıf için dolaylı bir bilgidir; "odaklanmış / dikkati da
 - **Elenen aday:** gerçek sınıf videolarından davranış etiketleri (ResNet50 öznitelikleri + lojistik regresyon). Videolarda yalnızca 3 öğrenci grubu var;
   rastgele bölmede F1 0,689, görülmemiş grupta 0,380 (`dikkat/sinif_denemesi.py`).
 
-**"Uykulu" eşiği 0,8:** canlı hat DAiSEE videosuyla sınanınca, 0,5 eşiğinin dersi ilgiyle izleyen kişilere de "uykulu" dediği görüldü
-(`yorgunluk/esik.py`, 38 kişi):
+**"Uykulu" eşiği 0,7:** 0,5 eşiği dersi ilgiyle izleyen kişilerin dörtte birine "uykulu" diyor (`yorgunluk/esik.py`, 64 kişi):
 
 | Eşik | Yakalanan uykulu (RLDD, kişi bazlı) | Yanlış alarm (RLDD, uyanık) | "Uykulu" denen ilgili kişi (DAiSEE) |
 |---|---|---|---|
-| 0,5 | %70 | %25 | %45 |
-| 0,6 | %62 | %16 | %37 |
-| 0,7 | %51 | %11 | %24 |
-| 0,8 | %39 | %8 | %3 |
+| 0,5 | %70 | %17 | %25 |
+| 0,6 | %60 | %14 | %14 |
+| 0,65 | %56 | %13 | %6 |
+| 0,7 | %51 | %12 | %6 |
+| 0,75 | %46 | %10 | %6 |
+| 0,8 | %39 | %8 | %5 |
 
-Bedeli: uykuluların yalnızca %39'u yakalanır. Ekrandaki yorgunluk yüzdesi eşikten bağımsız olarak gösterilmeye devam eder.
+Bedeli: uykuluların yarısı kaçar. Ekrandaki yorgunluk yüzdesi eşikten bağımsız olarak gösterilmeye devam eder.
 
 ### C. Sensörlerden kişi sayısı
 
@@ -327,6 +335,9 @@ Tapo C200 → YOLO26 (kişi) ─→ kisi_kamera
 
 C modeli canlı çalışmaz (sensör yok); sunumda test günlerinin gerçek kayıtları üzerinde gösterilir.
 ```
+
+Sonuçlar tarayıcı panelinde gösterilir (`canli/panel.py`, `canli/arayuz/`). Panel yalnızca bu bilgisayardan açılır; "Yüzleri gizle" ile sunumda yüzler mozaiklenir.
+Yüzler aynı anda ölçülür: 4 çekirdekli işlemcide 8 yüz için kare başına 89 ms yerine 36 ms.
 
 **Kamera sınırı:** hesapla, 48 piksellik bir yüz en fazla **yaklaşık 4–5 metreden** elde edilir (75° görüş açısı ya da 4 mm mercek ve
 1080p ile). Kişi sayımı tüm sınıfta, duygu ve yorgunluk yalnızca ön sıralarda çalışır. `kapsama` sütunu bunu açıkça gösterir.

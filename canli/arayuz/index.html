@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AeroClass sınıf durumu</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <h1>AeroClass</h1>
+  <nav role="tablist" aria-label="Bölümler">
+    <button role="tab" id="s-canli" aria-controls="canli" aria-selected="true">Canlı</button>
+    <button role="tab" id="s-sensor" aria-controls="sensor" aria-selected="false">Sensörden kişi sayısı</button>
+    <button role="tab" id="s-modeller" aria-controls="modeller" aria-selected="false">Modeller</button>
+  </nav>
+  <p id="hal" data-hal="bekle" role="status">Bağlanıyor</p>
+</header>
+
+<main id="canli" role="tabpanel" aria-labelledby="s-canli">
+  <section class="sahne" id="sahne">
+    <canvas id="goruntu" aria-label="Kamera görüntüsü ve kişi başına ölçümler"></canvas>
+    <p id="bos">Kamera görüntüsü bekleniyor</p>
+    <div class="arac">
+      <button id="gizle" aria-pressed="false">Yüzleri gizle</button>
+      <button id="etiket" aria-pressed="true">Etiketler</button>
+      <button id="tam">Tam ekran</button>
+    </div>
+  </section>
+
+  <aside>
+    <section class="ozet" id="ozet" data-durum="">
+      <p id="ozet-ust">Sınıfın durumu</p>
+      <p id="ozet-ana">Ölçülüyor</p>
+      <p id="ozet-alt">Durum için yaklaşık 15 saniye yüz ölçümü gerekir.</p>
+    </section>
+    <section>
+      <div class="ikili">
+        <div><b id="kisi">0</b><span>kişi</span></div>
+        <div><b id="okunan">0</b><span>yüzü okunan</span></div>
+        <div><b id="yorgun">–</b><span>yorgunluk</span></div>
+      </div>
+    </section>
+    <section><h2>Durum dağılımı</h2><div id="durumlar" class="satirlar"></div></section>
+    <section><h2>Yüz ifadeleri</h2><div id="ifadeler" class="satirlar ince"></div></section>
+  </aside>
+
+  <section class="akis">
+    <div class="bas">
+      <h2>Ders boyunca durum</h2>
+      <div class="secim" id="aralik"><button data-dk="10" aria-pressed="true">10 dk</button><button data-dk="45" aria-pressed="false">45 dk</button><button data-dk="180" aria-pressed="false">3 saat</button></div>
+    </div>
+    <svg id="zaman" role="img" aria-label="Zaman içinde durum oranları"></svg>
+  </section>
+  <p class="dip" id="sistem"></p>
+</main>
+
+<main id="sensor" role="tabpanel" aria-labelledby="s-sensor" hidden>
+  <section class="giris">
+    <h2>Kamera olmadan, yalnızca sensörlerle kaç kişi?</h2>
+    <p>Model CO₂, sıcaklık, nem, ışık ve havalandırma ölçümlerinden kişi sayısını tahmin eder. Etiket, kameranın sayımıdır. Aşağıdaki günler modelin hiç görmediği gerçek kayıtlardır (SDU üniversite binası, Danimarka).</p>
+    <div class="alanlar">
+      <label for="oda">Oda<select id="oda"></select></label>
+      <label for="gun">Test günü<select id="gun"></select></label>
+    </div>
+  </section>
+  <section class="rakamlar">
+    <div><span id="saat-ad">Saat</span><b id="saat">00:00</b></div>
+    <div data-r="kamera"><span>Kameranın saydığı</span><b id="r-kamera">0</b></div>
+    <div data-r="tahmin"><span>Sensörlerin tahmini</span><b id="r-tahmin">0</b></div>
+    <div><span>O günün ortalama hatası</span><b id="r-hata">0</b></div>
+  </section>
+  <section class="grafik">
+    <svg id="gunluk" role="img" aria-label="Gün boyunca kamera sayımı ve sensör tahmini"></svg>
+    <div class="oynat"><button id="oynat" aria-pressed="false">Günü oynat</button><input id="kaydir" type="range" min="0" max="100" value="0" aria-label="Günün saati"></div>
+  </section>
+</main>
+
+<main id="modeller" role="tabpanel" aria-labelledby="s-modeller" hidden></main>
+<script src="panel.js"></script>
+</body>
+</html>

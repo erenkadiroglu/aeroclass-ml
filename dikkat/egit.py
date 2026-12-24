@@ -16,7 +16,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, average_precision_score, balanced_accuracy_score, confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.model_selection import GridSearchCV, GroupKFold
@@ -46,6 +46,10 @@ MODELLER = {
     "Karar ağacı": (DecisionTreeClassifier(class_weight="balanced", random_state=TOHUM), {"max_depth": [3, 5], "min_samples_leaf": [20, 60]}),
     "Random Forest": (RandomForestClassifier(300, class_weight="balanced_subsample", random_state=TOHUM), {"min_samples_leaf": [5, 20], "max_features": ["sqrt", 0.2]}),
     "SVM (RBF)": (o(SVC(class_weight="balanced", cache_size=500)), {"svc__C": [0.1, 1], "svc__gamma": ["scale", 0.001]}),
+    "Oylama (LR+RF)": (VotingClassifier([
+        ("lr", o(LogisticRegression(max_iter=3000, class_weight="balanced"))),
+        ("rf", RandomForestClassifier(300, class_weight="balanced_subsample", random_state=TOHUM)),
+    ], voting="soft"), {"lr__logisticregression__C": [0.001, 0.01], "rf__min_samples_leaf": [20]}),
 }
 
 

@@ -1,0 +1,262 @@
+"use strict";
+const $ = (s) => document.querySelector(s);
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+const json = (u) => fetch(u).then((r) => r.json());
+const sayi = (v, n = 1) => v.toLocaleString("tr-TR", { minimumFractionDigits: n, maximumFractionDigits: n });
+const yuzde = (v) => "%" + Math.round(100 * v);
+const buyut = (s) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
+const RENK = ["#1d6fb0", "#f07a2b", "#a3246b"];
+const ACIK = ["#8ec5e8", "#ffb27a", "#f59ac6"]; // koyu görüntü üstünde
+let sabit = { durumlar: [], ifadeler: [], modeller: {} };
+let gizle = false, etiket = true, sonNo = 0;
+
+/* Sekmeler */
+const sekmeler = [...document.querySelectorAll("[role=tab]")];
+function ac(id) {
+  for (const s of sekmeler) {
+    const secili = s.getAttribute("aria-controls") === id;
+    s.setAttribute("aria-selected", secili);
+    s.tabIndex = secili ? 0 : -1;
+    $("#" + s.getAttribute("aria-controls")).hidden = !secili;
+  }
+  history.replaceState(null, "", "#/" + id);
+  if (id === "sensor") sensorCiz();
+  if (id === "canli") zamanCiz();
+}
+sekmeler.forEach((s, i) => {
+  s.onclick = () => ac(s.getAttribute("aria-controls"));
+  s.onkeydown = (e) => {
+    const y = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (y) { const h = sekmeler[(i + y + sekmeler.length) % sekmeler.length]; h.focus(); h.click(); }
+  };
+});
+
+function hal(tur, yazi) {
+  const h = $("#hal");
+  if (h.textContent !== yazi) h.textContent = yazi;
+  h.dataset.hal = tur;
+}
+
+/* Görüntü: kare ve ölçümler aynı yanıttan gelir */
+const tuval = $("#goruntu"), c = tuval.getContext("2d");
+const ufak = document.createElement("canvas"), uc = ufak.getContext("2d");
+
+function mozaik(resim, k, x, y, o) {
+  const [a, b, d, e] = k.yuz_kutu ?? [k.kutu[0], k.kutu[1], k.kutu[2], k.kutu[1] + (k.kutu[3] - k.kutu[1]) * 0.45];
+  const g = (d - a) * 0.18, h = (e - b) * 0.25;
+  const sx = Math.max(0, a - g) * resim.width, sy = Math.max(0, b - h) * resim.height;
+  const sg = Math.min(resim.width, (d + g) * resim.width) - sx, sh = Math.min(resim.height, (e + h) * resim.height) - sy;
+  if (sg < 2 || sh < 2) return;
+  ufak.width = 8; ufak.height = 9;
+  uc.drawImage(resim, sx, sy, sg, sh, 0, 0, 8, 9);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(ufak, x + sx * o, y + sy * o, sg * o, sh * o);
+  c.imageSmoothingEnabled = true;
+}
+
+function ciz(resim, b) {
+  const p = devicePixelRatio || 1, G = tuval.clientWidth, H = tuval.clientHeight;
+  if (!G || !H) return;
+  if (tuval.width !== Math.round(G * p) || tuval.height !== Math.round(H * p)) { tuval.width = Math.round(G * p); tuval.height = Math.round(H * p); }
+  c.setTransform(p, 0, 0, p, 0, 0);
+  c.clearRect(0, 0, G, H);
+  const o = Math.min(G / resim.width, H / resim.height), g = resim.width * o, h = resim.height * o, x = (G - g) / 2, y = (H - h) / 2;
+  c.drawImage(resim, x, y, g, h);
+  if (gizle) for (const k of b.kisiler) mozaik(resim, k, x, y, o);
+  for (const k of b.kisiler) {
+    const [a, u, s, t] = [x + k.kutu[0] * g, y + k.kutu[1] * h, x + k.kutu[2] * g, y + k.kutu[3] * h];
+    const r = k.durum === null ? "#dce6e0" : ACIK[k.durum], uz = Math.min(26, (s - a) / 4, (t - u) / 4);
+    c.lineWidth = 3; c.strokeStyle = r; c.lineCap = "round"; c.beginPath();
+    for (const [X, Y, dx, dy] of [[a, u, 1, 1], [s, u, -1, 1], [a, t, 1, -1], [s, t, -1, -1]]) { c.moveTo(X + dx * uz, Y); c.lineTo(X, Y); c.lineTo(X, Y + dy * uz); }
+    c.stroke();
+    if (!etiket) continue;
+    const ad = k.durum !== null ? buyut(sabit.durumlar[k.durum]) : k.yuz ? "Ölçülüyor" : "Yüz okunamıyor";
+    const m = k.ifade ? k.ifade.indexOf(Math.max(...k.ifade)) : -1;
+    const alt = [m >= 0 ? sabit.ifadeler[m] : null, k.yorgun !== null ? "yorgunluk " + yuzde(k.yorgun) : null].filter(Boolean).join(" · ");
+    c.font = "650 16px Hanken, sans-serif";
+    const w1 = c.measureText(ad).width;
+    c.font = "500 14px Hanken, sans-serif";
+    const w = Math.max(w1, alt ? c.measureText(alt).width : 0) + 32, yk = alt ? 48 : 30;
+    const lx = Math.max(x + 4, Math.min(a + 6, x + g - w - 4)), ly = Math.max(y + 4, Math.min(t - yk - 6, y + h - yk - 4));
+    c.fillStyle = "rgba(19,32,27,.86)"; c.beginPath(); c.roundRect(lx, ly, w, yk, 6); c.fill();
+    c.fillStyle = r; c.beginPath(); c.arc(lx + 13, ly + 15, 5, 0, 7); c.fill();
+    c.fillStyle = "#fff"; c.textBaseline = "middle"; c.font = "650 16px Hanken, sans-serif"; c.fillText(ad, lx + 24, ly + 16);
+    if (alt) { c.fillStyle = "#dce6e0"; c.font = "500 14px Hanken, sans-serif"; c.fillText(alt, lx + 24, ly + 35); }
+  }
+}
+
+/* Sağ sütun */
+const satir = (ad, renk) => `<div><span>${ad}</span><i${renk ? ` style="--r:${renk}"` : ""}></i><b>–</b></div>`;
+function doldur(kok, d, oran) {
+  [...kok.children].forEach((s, i) => {
+    s.children[1].style.setProperty("--p", oran ? 100 * d[i] + "%" : "0%");
+    s.children[2].textContent = oran ? yuzde(d[i]) : "–";
+  });
+}
+let ozetSon = 0;
+function ozetle(b) {
+  if (performance.now() - ozetSon < 400) return; // rakamlar okunabilsin
+  ozetSon = performance.now();
+  const yuz = b.kisiler.filter((k) => k.yuz), olcum = yuz.filter((k) => k.durum !== null), yor = yuz.filter((k) => k.yorgun !== null);
+  $("#kisi").textContent = b.sayi;
+  $("#okunan").textContent = yuz.length;
+  $("#yorgun").textContent = yor.length ? yuzde(yor.reduce((t, k) => t + k.yorgun, 0) / yor.length) : "–";
+  const say = sabit.durumlar.map((_, i) => olcum.filter((k) => k.durum === i).length), n = olcum.length;
+  doldur($("#durumlar"), say.map((v) => v / (n || 1)), n);
+  doldur($("#ifadeler"), sabit.ifadeler.map((_, i) => yuz.reduce((t, k) => t + k.ifade[i], 0) / (yuz.length || 1)), yuz.length);
+  const m = say.indexOf(Math.max(...say));
+  $("#ozet").dataset.durum = n ? m : "";
+  $("#ozet-ust").textContent = n > 1 ? "Sınıfın durumu" : n ? "Kişinin durumu" : "Sınıfın durumu";
+  $("#ozet-ana").textContent = !n ? (b.sayi ? "Ölçülüyor" : "Kimse görünmüyor") : n === 1 ? buyut(sabit.durumlar[m]) : `${yuzde(say[m] / n)} ${sabit.durumlar[m]}`;
+  $("#ozet-alt").textContent = n ? `Durumu ölçülen: ${n} / ${b.sayi} kişi` : b.sayi ? "Durum için yaklaşık 15 saniye yüz ölçümü gerekir." : "Kameranın önüne biri geçince ölçüm başlar.";
+  const ms = Object.entries(b.ms).map(([k, v]) => `${k} ${sayi(v, 0)} ms`).join(" · ");
+  $("#sistem").textContent = `Görüntü kaydedilmez, bu bilgisayardan çıkmaz. Kişi bulma: ${sabit.modeller.kisi} · İfade: ${sabit.modeller.duygu}${ms ? " · Süreler: " + ms : ""}`;
+}
+
+async function akis() {
+  for (;;) {
+    if (document.hidden) { await bekle(500); continue; }
+    try {
+      const y = await fetch("/kare?son=" + sonNo);
+      if (y.status === 204) { hal("bekle", "Görüntü bekleniyor"); continue; }
+      if (!y.ok) throw new Error(y.status);
+      const v = await y.arrayBuffer(), n = new DataView(v).getUint32(0);
+      const b = JSON.parse(new TextDecoder().decode(new Uint8Array(v, 4, n)));
+      if (!sabit.durumlar.length || b.no < sonNo) await baslat(); // program yeniden başlatıldı
+      sonNo = b.no;
+      const resim = await createImageBitmap(new Blob([new Uint8Array(v, 4 + n)], { type: "image/jpeg" }));
+      $("#bos").hidden = true;
+      ciz(resim, b); resim.close(); ozetle(b);
+      hal("canli", `Canlı, ${sayi(b.fps, 0)} kare/sn`);
+    } catch (e) {
+      hal("yok", "Bağlantı yok, program kapalı olabilir");
+      sonNo = 0;
+      await bekle(1500);
+    }
+  }
+}
+
+/* Zaman çizelgesi */
+let gecmis = [], aralik = 10;
+function zamanCiz() {
+  const s = $("#zaman"), G = s.clientWidth, H = s.clientHeight, sol = 44, alt = 22, ust = 6;
+  if (!G) return;
+  s.setAttribute("viewBox", `0 0 ${G} ${H}`);
+  const son = Date.now() / 1000, bas = son - aralik * 60, h = H - alt - ust, w = G - sol;
+  let o = [0, 0.5, 1].map((v) => `<line x1="${sol}" x2="${G}" y1="${ust + h * (1 - v)}" y2="${ust + h * (1 - v)}" stroke="#d3dad0"/><text x="${sol - 8}" y="${ust + h * (1 - v) + 4}" text-anchor="end">${yuzde(v)}</text>`).join("");
+  const n = Math.min(aralik * 12, Math.floor(w / 4)), kova = Array.from({ length: n }, () => []);
+  for (const g of gecmis) if (g.durum && g.z >= bas) kova[Math.min(n - 1, Math.floor(((g.z - bas) / (son - bas)) * n))]?.push(g.durum);
+  kova.forEach((k, i) => {
+    let y = ust + h;
+    if (k.length) RENK.forEach((r, j) => {
+      const v = (k.reduce((t, d) => t + d[j], 0) / k.length) * h;
+      y -= v;
+      if (v > 0.5) o += `<rect x="${sol + (i * w) / n}" y="${y}" width="${w / n + 0.4}" height="${v}" fill="${r}"/>`;
+    });
+  });
+  for (const f of [0, 0.5, 1]) o += `<text x="${sol + w * f}" y="${H - 4}" text-anchor="${["start", "middle", "end"][f * 2]}">${f === 1 ? "şimdi" : Math.round(aralik * (1 - f)) + " dk önce"}</text>`;
+  if (!kova.some((k) => k.length)) o += `<text x="${sol + w / 2}" y="${ust + h / 2 - 8}" text-anchor="middle">Durum ölçülmeye başlayınca burada görünür.</text>`;
+  s.innerHTML = o;
+}
+async function gecmisAl() {
+  try { gecmis = await json("/gecmis"); } catch { /* üstteki durum yazısı söylüyor */ }
+  if (!$("#canli").hidden) zamanCiz();
+}
+$("#aralik").onclick = (e) => {
+  if (!e.target.dataset.dk) return;
+  aralik = +e.target.dataset.dk;
+  for (const d of $("#aralik").children) d.setAttribute("aria-pressed", d === e.target);
+  zamanCiz();
+};
+
+/* Araçlar */
+$("#gizle").onclick = (e) => { gizle = !gizle; e.target.setAttribute("aria-pressed", gizle); };
+$("#etiket").onclick = (e) => { etiket = !etiket; e.target.setAttribute("aria-pressed", etiket); };
+$("#tam").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $("#sahne").requestFullscreen());
+
+/* Sensörden kişi sayısı */
+const ODA = { 1: "Derslik", 2: "Çalışma alanı 1", 3: "Çalışma alanı 2" };
+let sensor = [], gunVeri = [], oynuyor = null;
+const saatYaz = (dk) => `${String(Math.floor(dk / 60)).padStart(2, "0")}:${String(Math.round(dk % 60)).padStart(2, "0")}`;
+function gunler() {
+  const g = [...new Set(sensor.filter((s) => s.oda === +$("#oda").value).map((s) => s.gun))].sort((a, b) => a - b);
+  $("#gun").innerHTML = g.map((v, i) => `<option value="${v}">${i + 1}. gün</option>`).join("");
+  gunSec();
+}
+function gunSec() {
+  gunVeri = sensor.filter((s) => s.oda === +$("#oda").value && s.gun === +$("#gun").value).map((s) => ({ ...s, tahmin: Math.max(0, s.tahmin) })).sort((a, b) => a.dk - b.dk);
+  const enCok = gunVeri.reduce((m, s, i) => (s.kisi > gunVeri[m].kisi ? i : m), 0);
+  $("#kaydir").max = Math.max(0, gunVeri.length - 1);
+  $("#kaydir").value = enCok;
+  sensorCiz();
+}
+function sensorCiz() {
+  const s = $("#gunluk"), G = s.clientWidth, H = s.clientHeight;
+  if (!G || !gunVeri.length) return;
+  s.setAttribute("viewBox", `0 0 ${G} ${H}`);
+  const sol = 40, alt = 28, ust = 30, w = G - sol - 8, h = H - alt - ust, i = +$("#kaydir").value, su = gunVeri[i];
+  const bas = Math.floor(gunVeri[0].dk / 60) * 60, son = Math.ceil(gunVeri.at(-1).dk / 60) * 60;
+  const adim = [1, 2, 5, 10, 20, 50].find((a) => Math.max(...gunVeri.map((d) => Math.max(d.kisi, d.tahmin))) / a <= 5) ?? 100;
+  const tepe = adim * Math.max(1, Math.ceil(Math.max(...gunVeri.map((d) => Math.max(d.kisi, d.tahmin))) / adim));
+  const X = (dk) => sol + (w * (dk - bas)) / (son - bas || 1), Y = (v) => ust + h * (1 - v / tepe);
+  const yol = (a) => gunVeri.map((d, j) => `${j && d.dk - gunVeri[j - 1].dk <= 30 ? "L" : "M"}${X(d.dk).toFixed(1)} ${Y(d[a]).toFixed(1)}`).join("");
+  let o = "";
+  for (let v = 0; v <= tepe; v += adim) o += `<line x1="${sol}" x2="${G - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d3dad0"/><text x="${sol - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  const aralikSaat = Math.max(1, Math.ceil((son - bas) / 60 / Math.max(2, Math.floor(w / 80))));
+  for (let d = bas; d <= son; d += aralikSaat * 60) o += `<text x="${X(d)}" y="${H - 6}" text-anchor="middle">${saatYaz(d)}</text>`;
+  o += `<line x1="${X(su.dk)}" x2="${X(su.dk)}" y1="${ust}" y2="${ust + h}" stroke="#13201b"/>`;
+  o += `<path d="${yol("kisi")}" fill="none" stroke="#f07a2b" stroke-width="2.5"/><path d="${yol("tahmin")}" fill="none" stroke="#1d6fb0" stroke-width="2.5"/>`;
+  o += `<circle cx="${X(su.dk)}" cy="${Y(su.kisi)}" r="5.5" fill="#f07a2b" stroke="#eef1ea" stroke-width="2"/><circle cx="${X(su.dk)}" cy="${Y(su.tahmin)}" r="5.5" fill="#1d6fb0" stroke="#eef1ea" stroke-width="2"/>`;
+  o += `<text x="${sol}" y="14">Kişi sayısı</text>`;
+  s.innerHTML = o;
+  $("#saat").textContent = saatYaz(su.dk);
+  $("#r-kamera").textContent = Math.round(su.kisi);
+  $("#r-tahmin").textContent = Math.round(su.tahmin);
+  $("#r-hata").textContent = sayi(gunVeri.reduce((t, d) => t + Math.abs(d.kisi - d.tahmin), 0) / gunVeri.length);
+}
+function durdur() { clearInterval(oynuyor); oynuyor = null; $("#oynat").textContent = "Günü oynat"; $("#oynat").setAttribute("aria-pressed", false); }
+$("#oda").onchange = () => { durdur(); gunler(); };
+$("#gun").onchange = () => { durdur(); gunSec(); };
+$("#kaydir").oninput = () => { durdur(); sensorCiz(); };
+$("#oynat").onclick = () => {
+  if (oynuyor) return durdur();
+  const k = $("#kaydir");
+  if (+k.value >= +k.max) k.value = 0;
+  $("#oynat").textContent = "Durdur"; $("#oynat").setAttribute("aria-pressed", true);
+  oynuyor = setInterval(() => { k.value = +k.value + 1; sensorCiz(); if (+k.value >= +k.max) durdur(); }, 120);
+};
+
+/* Modeller */
+const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2" };
+function modelCiz(s) {
+  const enIyi = (d, a, yon = 1) => d.filter((m) => typeof m[a] === "number").sort((x, y) => yon * (y[a] - x[a]))[0]?.Model;
+  const bolum = [
+    { soru: "Yüz ifadesi ne?", d: s.duygu, a: "Doğruluk", sec: enIyi(s.duygu, "Doğrulama F1"), yaz: (v) => "%" + sayi(100 * v), olcut: "test doğruluğu, 3.068 fotoğraf", metin: "Yedi ifade. Klasik modeller, sıfırdan CNN ve transfer öğrenme aynı fotoğraflarda karşılaştırıldı.", not: "Model yüz ifadesini okur, kişinin gerçekte ne hissettiğini bilemez. Veri: RAF-DB." },
+    { soru: "Uyanık mı, uykulu mu?", d: s.yorgunluk, a: "Doğruluk", sec: s.yorgunluk_secilen[0]?.secilen, yaz: (v) => "%" + sayi(100 * v), olcut: "doğruluk, hiç görülmemiş 48 kişi", metin: "Göz kapanma süreleri, göz açıklığı ve esneme 60 saniyelik pencerelerde ölçülür; karar son iki dakikaya dayanır.", not: "Canlıda uykulu yazısı 0,7 eşiğiyle verilir: yanlış alarm azalır, bazı uykulular kaçar. Veri: UTA-RLDD." },
+    { soru: "Odaklanmış mı, dikkati dağınık mı?", d: s.dikkat, a: "Test ROC-AUC", sec: s.dikkat_secilen[0]?.secilen, yaz: (v) => sayi(v, 2), olcut: "ROC-AUC, hiç görülmemiş 21 kişi (0,50 rastgele)", metin: "Son 10 saniyedeki baş, bakış ve yüz kası hareketleri değerlendirilir.", not: "Tek kişi için kesin hüküm vermez; sınıfın oranına ve değişimine bakılmalıdır. Veri: DAiSEE." },
+    { soru: "Sensörler kaç kişi diyor?", d: s.kisi_sayisi, a: "Test MAE", sec: enIyi(s.kisi_sayisi, "Doğrulama MAE", -1), yaz: (v) => sayi(v, 2), olcut: "ortalama hata (kişi), hiç görülmemiş 9 gün; düşük olan iyi", metin: "CO₂, sıcaklık, nem, ışık ve havalandırmadan regresyon. Etiket kameranın sayımıdır.", not: "Sınıfta sensör olmadığı için canlı çalışmaz. Veri: SDU üniversite binası." },
+  ];
+  $("#modeller").innerHTML = `<h2>Hangi modeller karşılaştırıldı, hangisi seçildi?</h2><p>Bütün sonuçlar modelin eğitimde hiç görmediği kişilerden, günlerden veya fotoğraflardan gelir. Mavi çubuk seçilen modeli gösterir.</p>` +
+    bolum.filter((b) => b.d.length).map((b) => {
+      const ust = Math.max(...b.d.map((m) => m[b.a])), sec = b.d.find((m) => m.Model === b.sec) ?? b.d[0];
+      return `<section class="model"><div><h3>${b.soru}</h3><b class="buyuk">${b.yaz(sec[b.a])}</b><span class="olcut">${DERIN[sec.Model] ?? sec.Model}, ${b.olcut}</span><p>${b.metin}</p><p class="dipnot">${b.not}</p></div>
+      <div class="satirlar">${b.d.map((m) => `<div class="${m === sec ? "sec" : ""}"><span>${(DERIN[m.Model] ?? m.Model).replace("Hiç öğrenmeyen (en sık sınıf)", "Hiç öğrenmeyen").replace("Hiç öğrenmeyen (", "Öğrenmeyen (")}</span><i style="--p:${(100 * m[b.a]) / ust}%"></i><b>${b.yaz(m[b.a])}</b></div>`).join("")}</div></section>`;
+    }).join("");
+}
+
+async function baslat() {
+  sabit = await json("/sabit");
+  $("#durumlar").innerHTML = sabit.durumlar.map((d, i) => satir(buyut(d), RENK[i])).join("");
+  $("#ifadeler").innerHTML = sabit.ifadeler.map((d) => satir(buyut(d))).join("");
+}
+(async () => {
+  akis();
+  gecmisAl(); setInterval(gecmisAl, 5000);
+  new ResizeObserver(() => { if (!$("#canli").hidden) zamanCiz(); if (!$("#sensor").hidden) sensorCiz(); }).observe(document.body);
+  json("/sonuclar").then(modelCiz);
+  sensor = await json("/sensor");
+  $("#oda").innerHTML = [...new Set(sensor.map((s) => s.oda))].sort().map((o) => `<option value="${o}">${ODA[o] ?? o + ". oda"}</option>`).join("");
+  gunler();
+  const h = location.hash.slice(2);
+  if (["sensor", "modeller"].includes(h)) ac(h);
+})();

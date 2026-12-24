@@ -21,6 +21,15 @@ ADLAR = [
 ]  # fmt: skip
 
 
+# Modelin kullandıkları. Çıkarılan 6 ölçüm uykudan çok ortama göre değişiyor (konuşma, kamera, oturuş): model yeni bir ortamda
+# uyanık kişilere de "uykulu" diyordu (yorgunluk/esik.py). Çıkarılınca RLDD başarısı düşmüyor, yanlış alarm azalıyor.
+SECILI = [
+    "ear_std", "perclos", "kirpma_dk", "kirpma_ort_sn", "kirpma_enuzun_sn", "goz_kapali_ort", "esneme_sn_orani", "cene_ort",
+    "pitch_ort", "pitch_std", "yaw_std",
+]  # fmt: skip
+KARAR_PENCERE = 3  # karar, art arda 3 pencerenin (2 dakika) ortalamasıyla verilir
+
+
 def _surekli(maske: np.ndarray, dt: float) -> np.ndarray:
     """True olan kesintisiz parçaların süreleri (sn)."""
     d = np.diff(np.concatenate(([0], maske.astype(int), [0])))

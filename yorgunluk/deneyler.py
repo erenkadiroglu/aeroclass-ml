@@ -15,7 +15,7 @@ from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 from sklearn.model_selection import PredefinedSplit, StratifiedKFold, cross_val_predict
 
 from egit import CIKTI, TOHUM, yukle
-from oznitelik import ADLAR
+from oznitelik import SECILI
 
 
 def main() -> None:
@@ -31,7 +31,7 @@ def main() -> None:
         ("Uyanık / uykulu, rastgele pencere (hatalı yöntem)", ikili, StratifiedKFold(4, shuffle=True, random_state=TOHUM)),
         ("Üç sınıf, kişi bazlı", t, PredefinedSplit(t.kat)),
     ]:
-        p = cross_val_predict(rf, d[ADLAR], d.durum, cv=bol)
+        p = cross_val_predict(rf, d[SECILI], d.durum, cv=bol)
         satir.append({"Deney": ad, "Pencere": len(d), "Şans düzeyi": 1 / d.durum.nunique(), "Doğruluk": accuracy_score(d.durum, p), "F1 (macro)": f1_score(d.durum, p, average="macro")})
         if d is t:
             np.savetxt(CIKTI / "hata_matrisi_uc_sinif.csv", confusion_matrix(d.durum, p), fmt="%d", delimiter=",")

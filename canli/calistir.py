@@ -1,7 +1,9 @@
 """Canlı analiz: kişi sayısı (YOLO26), yüz ifadesi, yorgunluk ve dikkat durumu. Görüntü hiçbir yere kaydedilmez; dakikada bir satır sayı yazılır.
 
-    python canli/calistir.py --goster                       # TAPO_URL ortam değişkenindeki kamera
-    python canli/calistir.py --kaynak 0 --goster            # bilgisayarın kamerası
+    python canli/calistir.py                  # TAPO_URL ortam değişkenindeki kamera
+    python canli/calistir.py --kaynak 0       # bilgisayarın kamerası
+
+Sonuçlar tarayıcıda açılan panelde görünür (http://127.0.0.1:8765, yalnızca bu bilgisayardan). Eski sade pencere: --goster
 
 TAPO_URL örneği: rtsp://KULLANICI:SIFRE@KAMERA_IP:554/stream1  (Tapo uygulaması > Gelişmiş Ayarlar > Kamera Hesabı)
 """
@@ -28,9 +30,11 @@ import pandas as pd
 
 KOK = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KOK / "yorgunluk"), str(KOK / "canli")]
-from duygu_modeli import SINIFLAR, DuyguModeli, varsayilan  # noqa: E402
 from hizala import hizala  # noqa: E402
-from oznitelik import ADLAR, PENCERE_SN, pencere_oznitelik  # noqa: E402
+
+from duygu_modeli import SINIFLAR, DuyguModeli, varsayilan  # noqa: E402
+from oznitelik import ADLAR, PENCERE_SN, SECILI, pencere_oznitelik  # noqa: E402
+from panel import Panel  # noqa: E402
 from yuz import AGIZ, SAG_GOZ, SOL_GOZ, SUTUNLAR, YuzOlcer, model_yolu  # noqa: E402
 
 
@@ -43,7 +47,7 @@ def _dikkat_modulu():
 
 
 dikkat_oz = _dikkat_modulu()
-UYKULU_ESIK = 0.8  # 0,5'te uyanık kişilere de sık sık "uykulu" deniyor (yorgunluk/esik.py)
+UYKULU_ESIK = 0.7  # 0,5'te uyanık kişilere de sık sık "uykulu" deniyor (yorgunluk/esik.py)
 DURUMLAR = ["odaklanmış", "dikkati dağınık", "uykulu"]
 EN_KUCUK_YUZ = 48  # piksel; altında ifade ve göz ölçümü güvenilmez
 YORGUN_EN_AZ_SN = 45  # bu kadar yüz verisi birikmeden yorgunluk söylenmez
@@ -98,8 +102,10 @@ class Kisi:
     son_duygu: float = -9.0
     duygu_isi: Future | None = None
     son_yorgun: float = -9.0
-    yorgun: float | None = None
+    yorgun: float | None = None  # son 1 dakikada hesaplananların ortalaması: karar 2 dakikalık görüntüye dayanır
+    yorgunlar: deque = field(default_factory=lambda: deque(maxlen=13))  # 5 sn arayla
     yuz_son: float = -9.0
+    yuz_kutu: tuple[float, float, float, float] | None = None  # panelde yüzü bulanıklaştırmak için
     ham: deque = field(default_factory=deque)  # (t, dikkat ölçümü)
     dikkat: deque = field(default_factory=lambda: deque(maxlen=6))  # son 6 pencere (2 sn arayla) skoru
     son_dikkat: float = -9.0
@@ -128,27 +134,44 @@ class Analiz:
         from ultralytics import YOLO
 
         self.yolo, self.duygu, self.en_cok = YOLO(yolo), DuyguModeli(duygu), en_cok_yuz
-        y = joblib.load(KOK / "modeller" / "yorgunluk_rf.joblib")
-        assert y["oznitelikler"] == ADLAR, "yorgunluk modeli eski özniteliklerle eğitilmiş"
-        self.yorgun = y["model"].set_params(n_jobs=1)
+        y = joblib.load(KOK / "modeller" / "yorgunluk.joblib")
+        assert y["oznitelikler"] == SECILI, "yorgunluk modeli eski özniteliklerle eğitilmiş"
+        self.yorgun = y["model"]
         dk = joblib.load(KOK / "modeller" / "dikkat.joblib")
         assert dk["oznitelikler"] == dikkat_oz.ADLAR, "dikkat modeli eski özniteliklerle eğitilmiş"
         self.dikkat, self.esik = dk["model"], dk["esik"]
-        if "n_jobs" in self.dikkat.get_params():
-            self.dikkat.set_params(n_jobs=1)
         self.model = model_yolu(KOK / "modeller")
         self.kisiler: dict[int, Kisi] = {}
         self.sayi, self.son_yolo = 0, -99.0
         self.aralik, self.bekle, self.taze = yolo_aralik, bekle, max(1.5, 2.5 * yolo_aralik)
         self.havuz = ThreadPoolExecutor(1)
         self.duygu_havuzu = ThreadPoolExecutor(1)  # ağır model, göz ölçümünü yavaşlatmasın
+        self.yuz_havuzu = ThreadPoolExecutor(min(4, os.cpu_count() or 1))  # kişiler aynı anda ölçülür
         self.is_: Future | None = None
+        self.ms: dict[str, float] = {}
+
+    def olc_sure(self, ad: str, basla: float) -> None:
+        """Panelde gösterilen süreler; ani sıçramalar yumuşatılır."""
+        s = 1000 * (time.perf_counter() - basla)
+        self.ms[ad] = 0.9 * self.ms.get(ad, s) + 0.1 * s
+
+    def _yolo(self, kare: np.ndarray):
+        b = time.perf_counter()
+        s = self.yolo.track(kare, classes=[0], conf=0.35, persist=True, verbose=False)[0].boxes.cpu()
+        self.olc_sure("kişi bulma", b)
+        return s
+
+    def _duygu(self, yuz: np.ndarray) -> np.ndarray:
+        b = time.perf_counter()
+        s = self.duygu.olasilik(yuz)
+        self.olc_sure("ifade", b)
+        return s
 
     def kisi_bul(self, kare: np.ndarray, t: float) -> None:
         """YOLO ayrı iş parçacığında çalışır; yoksa her çalıştığında göz ölçümü kesilir ve kırpmalar kaçar."""
         if self.is_ is None and t - self.son_yolo >= self.aralik:
             self.son_yolo = t
-            self.is_ = self.havuz.submit(lambda k: self.yolo.track(k, classes=[0], conf=0.35, persist=True, verbose=False)[0].boxes.cpu(), kare)
+            self.is_ = self.havuz.submit(self._yolo, kare)
         if self.is_ is None or not (self.bekle or self.is_.done()):
             return
         s, self.is_ = self.is_.result(), None
@@ -163,7 +186,7 @@ class Analiz:
             self.kisiler.pop(no).olcer.kapat()
 
     def yuz_isle(self, kare: np.ndarray, k: Kisi, t: float) -> None:
-        bolge, _, _ = bas_bolgesi(kare, k.kutu)
+        bolge, sol, ust = bas_bolgesi(kare, k.kutu)
         if min(bolge.shape[:2]) < 20:
             return
         o = 640 / max(bolge.shape[:2])  # eğitim videoları da 640 piksele getirilmişti
@@ -178,16 +201,20 @@ class Analiz:
         if n is None:
             return
         k.yuz_son = t
+        (x1, y1), (x2, y2) = n.min(0) / o, n.max(0) / o
+        k.yuz_kutu = (sol + x1, ust + y1, sol + x2, ust + y2)
         if k.duygu_isi and (self.bekle or k.duygu_isi.done()):
             k.duygu.append(k.duygu_isi.result())
             k.duygu_isi = None
         if k.duygu_isi is None and t - k.son_duygu >= 0.25:
             n = n / o
             yuz = hizala(bolge, n[list(SAG_GOZ)].mean(0), n[list(SOL_GOZ)].mean(0), n[list(AGIZ)].mean(0))
-            k.duygu_isi = self.duygu_havuzu.submit(self.duygu.olasilik, yuz)
+            k.duygu_isi = self.duygu_havuzu.submit(self._duygu, yuz)
             k.son_duygu = t
         if t - k.son_yorgun >= 5:
-            k.son_yorgun, k.yorgun = t, self.yorgunluk(k)
+            k.son_yorgun, y = t, self.yorgunluk(k)
+            k.yorgunlar.append(y) if y is not None else k.yorgunlar.clear()
+            k.yorgun = float(np.mean(k.yorgunlar)) if k.yorgunlar else None
 
     def dikkat_isle(self, k: Kisi, ham: list[float] | None, t: float) -> None:
         if k.ham and t - k.ham[-1][0] < 0.9 / dikkat_oz.HIZ:  # eğitimdeki ölçüm hızı
@@ -212,23 +239,46 @@ class Analiz:
         if sure < YORGUN_EN_AZ_SN or len(d) / sure < YORGUN_EN_AZ_FPS:
             return None
         o = pencere_oznitelik(d)
-        return None if o is None else float(self.yorgun.predict_proba(pd.DataFrame([o], columns=ADLAR))[0, 1])
+        return None if o is None else float(self.yorgun.predict_proba(pd.DataFrame([o], columns=ADLAR)[SECILI])[0, 1])
 
     def adim(self, kare: np.ndarray, t: float) -> None:
         self.kisi_bul(kare, t)
-        for k in self.kisiler.values():
-            if t - k.son <= self.taze:
-                self.yuz_isle(kare, k, t)
+        b = time.perf_counter()
+        list(self.yuz_havuzu.map(lambda k: self.yuz_isle(kare, k, t), [k for k in self.kisiler.values() if t - k.son <= self.taze]))
+        self.olc_sure("yüz ölçümü", b)
 
     def kapat(self) -> None:
         self.havuz.shutdown()
         self.duygu_havuzu.shutdown()
+        self.yuz_havuzu.shutdown()
         for k in self.kisiler.values():
             k.olcer.kapat()
 
     def durum(self, t: float) -> list[Kisi]:
         """Son 2 saniyede yüzü okunan kişiler."""
         return [k for k in self.kisiler.values() if t - k.yuz_son <= 2 and k.duygu]
+
+
+def panel_bilgisi(a: Analiz, boyut: tuple[int, int], t: float, fps: float) -> dict:
+    """Panelin bir karede gösterdiği her şey. Kutular 0-1 arasıdır; kişi numarası yalnızca ekrandaki izdir, kimlik değildir."""
+    Y, X = boyut
+    kisiler = []
+    for no, k in a.kisiler.items():
+        if t - k.son > a.taze:
+            continue
+        yuz = t - k.yuz_son <= 2 and bool(k.duygu)
+        o = np.mean(k.duygu, axis=0) if yuz else None
+        durum = k.durum(a.esik) if yuz else None
+        kisiler.append({
+            "no": no,
+            "kutu": [round(float(v), 4) for v in k.kutu / [X, Y, X, Y]],
+            "yuz_kutu": [round(float(v), 4) for v in np.array(k.yuz_kutu) / [X, Y, X, Y]] if t - k.yuz_son <= 2 else None,
+            "yuz": yuz,
+            "ifade": o.round(3).tolist() if yuz else None,
+            "yorgun": round(k.yorgun, 3) if yuz and k.yorgun is not None else None,
+            "durum": DURUMLAR.index(durum) if durum else None,
+        })
+    return {"sayi": a.sayi, "kisiler": kisiler, "fps": round(fps, 1), "ms": {k: round(v, 1) for k, v in a.ms.items()}}
 
 
 class Dakika:
@@ -315,7 +365,8 @@ def main() -> None:
     p.add_argument("--duygu", type=Path, default=varsayilan())
     p.add_argument("--en-cok-yuz", type=int, default=8)
     p.add_argument("--cikti", type=Path, default=KOK / "veri" / "canli" / "dakika.csv")
-    p.add_argument("--goster", action="store_true")
+    p.add_argument("--goster", action="store_true", help="panel yerine sade OpenCV penceresi")
+    p.add_argument("--port", type=int, default=8765)
     p = p.parse_args()
     if not p.kaynak:
         raise SystemExit("Kamera adresi yok: TAPO_URL ortam değişkenini ayarlayın ya da --kaynak 0 yazın.")
@@ -325,7 +376,14 @@ def main() -> None:
     font = ImageFont.truetype(font_manager.findfont("DejaVu Sans"), 22)
     kamera, dk = Kamera(p.kaynak), Dakika(p.cikti)
     a = Analiz(p.yolo, p.duygu, p.en_cok_yuz, p.yolo_aralik, bekle=kamera.dosya)
-    print("Duygu modeli:", a.duygu.ad, "| çıkış: q ya da Ctrl+C", flush=True)
+    print("Duygu modeli:", a.duygu.ad, "| çıkış:", "q" if p.goster else "Ctrl+C", flush=True)
+    panel = None
+    if not p.goster:
+        import webbrowser
+
+        panel = Panel(DURUMLAR, SINIFLAR, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad.removeprefix("duygu_")}, p.port)
+        print("Panel:", panel.adres, flush=True)
+        webbrowser.open(panel.adres)
     no, t, zaman = 0, 0.0, deque(maxlen=30)
     try:
         while kamera.acik:
@@ -337,8 +395,10 @@ def main() -> None:
             a.adim(kare, t)
             dk.ekle(t, a)
             zaman.append(time.monotonic())
-            if p.goster:
-                fps = (len(zaman) - 1) / max(zaman[-1] - zaman[0], 1e-6) if len(zaman) > 1 else 0
+            fps = (len(zaman) - 1) / max(zaman[-1] - zaman[0], 1e-6) if len(zaman) > 1 else 0
+            if panel:
+                panel.guncelle(kare, panel_bilgisi(a, kare.shape[:2], t, fps))
+            else:
                 cv2.imshow("AeroClass ML", ciz(kare, a, t, fps, font))
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
@@ -347,6 +407,8 @@ def main() -> None:
     finally:
         dk.yaz()
         kamera.acik = False
+        if panel:
+            panel.kapat()
         a.kapat()
         cv2.destroyAllWindows()
 

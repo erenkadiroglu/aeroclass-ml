@@ -5,8 +5,8 @@ BİL 415 Makine Öğrenmesi dersi projesinin "insanlar ne durumda?" bölümü. H
 | Bölüm | Soru | Veri (tamamı gerçek) | Yöntem |
 |---|---|---|---|
 | [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception |
-| [`yorgunluk/`](yorgunluk) | Uyanık mı, uykulu mu? | UTA-RLDD | Yüz noktaları + NB/LR/KNN/karar ağacı/RF/SVM |
-| [`dikkat/`](dikkat) | Odaklanmış mı, dikkati dağınık mı? | DAiSEE | Baş/göz hareketi + NB/LR/KNN/karar ağacı/RF/SVM |
+| [`yorgunluk/`](yorgunluk) | Uyanık mı, uykulu mu? | UTA-RLDD | Yüz noktaları + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
+| [`dikkat/`](dikkat) | Odaklanmış mı, dikkati dağınık mı? | DAiSEE | Baş/göz hareketi + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`kisi_sayisi/`](kisi_sayisi) | Sensörler kaç kişi diyor? | SDU üniversite binası; etiket: kamera sayımı | Doğrusal/polinom/Ridge/Lasso/karar ağacı/RF/SVR |
 
 Ayrıntılı plan: [docs/PLAN.md](docs/PLAN.md) · Veri kaynakları: [docs/VERI_KAYNAKLARI.md](docs/VERI_KAYNAKLARI.md)
@@ -56,8 +56,16 @@ CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.
 ## Canlı kamera
 
 ```bash
-python canli/calistir.py --kaynak 0 --goster
+python canli/calistir.py --kaynak 0
 ```
+
+Sonuçlar tarayıcıda kendiliğinden açılan panelde görünür (`http://127.0.0.1:8765`). Panel yalnızca bu bilgisayardan açılır ve internet istemez:
+
+- **Canlı:** görüntü, kişi başına durum, sınıf özeti, yüz ifadeleri ve ders boyunca değişim. "Yüzleri gizle" düğmesi yüzleri mozaikler.
+- **Sensörden kişi sayısı:** test günlerinde kamera sayımı ile sensör tahmini.
+- **Modeller:** bütün modellerin sonuçları, `sonuclar/` klasöründen okunur.
+
+Sade pencere için `--goster` eklenir. Panel yazı tipleri (Hanken Grotesk, Saira Condensed) SIL Open Font License ile dağıtılır.
 
 Tapo C200 için `TAPO_URL` ortam değişkeni kullanılır (biçimi dosyanın başında). Şifre koda veya depoya yazılmaz.
 Dakikalık sonuçlar `veri/canli/dakika.csv` dosyasına yalnızca sayı olarak yazılır.

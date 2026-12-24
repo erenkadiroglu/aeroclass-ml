@@ -1,4 +1,4 @@
-"""Sıfırdan CNN ve transfer öğrenme (6. ve 7. hafta): VGG19, ResNet50, Xception. GPU gerektirir (Kaggle).
+"""Sıfırdan CNN ve transfer öğrenme (6. ve 7. hafta): VGG19, ResNet50, Xception; ek olarak ConvNeXt ve EfficientNetV2. GPU gerektirir (Kaggle).
 
     python duygu/derin.py --modeller cnn vgg19 resnet50 xception --cikti /kaggle/working/duygu
 
@@ -34,6 +34,8 @@ AGLAR = {  # ad: (timm adı, girdi boyutu, batch)
     "vgg19": ("vgg19_bn.tv_in1k", 224, 64),
     "resnet50": ("resnet50.a1_in1k", 160, 64),
     "xception": ("legacy_xception.tf_in1k", 160, 64),
+    "convnext": ("convnext_tiny.fb_in22k_ft_in1k", 224, 64),
+    "efficientnet": ("tf_efficientnetv2_s.in21k_ft_in1k", 224, 64),
 }
 
 
@@ -134,6 +136,7 @@ def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
                     break
     ag.load_state_dict(durum)
     y, o = tahmin(ag, yuk["test"], cihaz)
+    np.savez_compressed(a.cikti / f"olasilik_{ad}.npz", dogrulama=tahmin(ag, yuk["dogrulama"], cihaz)[1], test=o)  # model birleştirme için
     pd.DataFrame(gecmis).round(4).to_csv(a.cikti / f"gecmis_{ad}.csv", index=False)
     np.savetxt(a.cikti / f"hata_matrisi_{ad}.csv", confusion_matrix(y, o.argmax(1), labels=range(7)), fmt="%d", delimiter=",")
     ag.eval().float().cpu()
