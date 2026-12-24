@@ -185,6 +185,8 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 | ConvNeXt-Base | 0,713 | 0,737 | 0,810 | 0,721 |
 | Swin-B | 0,756 | 0,758 | 0,844 | 0,756 |
 | CLIP ViT-B/16 | 0,850 | 0,841 | 0,903 | 0,845 |
+| DFN CLIP ViT-L/14 | 0,752 | 0,769 | 0,843 | 0,760 |
+| SigLIP 2 ViT-L/16 | 0,831 | 0,832 | 0,895 | 0,831 |
 | **CLIP ViT-L/14 (seçilen)** | **0,894** | **0,879** | **0,925** | **0,886** |
 
 **Seçim.** Doğrulama F1'i en yüksek tek ağ CLIP ViT-L/14'tür (0,871; ikinci CLIP ViT-B/16, 0,843). Ağ grupları açgözlü ileri seçimle
@@ -197,6 +199,11 @@ canlıda tek ağ olarak kullanılır. Önceki seçim olan VGG19 + ConvNeXt + Eff
 sınıflarına göre çok daha çeşitli insan fotoğrafı içerir. Aynı büyüklükteki Swin-B ve ConvNeXt-Base ImageNet ön eğitimiyle geride kaldı. ConvNeXt-Base'in eğitim kaybı
 20 turun sonunda hâlâ düşüyordu: katman bazlı azalma bu derin ağın alt katmanlarını muhtemelen
 fazla yavaşlattı. Yeniden ayarlanmadı, çünkü aynı süre CLIP ViT-L'e ayrıldı.
+
+**Daha büyük ön eğitim yardım etmedi.** Aynı boyda iki ağ daha denendi: 2 milyar fotoğrafla ön eğitilmiş DFN CLIP ViT-L/14 ve
+SigLIP 2 ViT-L/16. Doğrulama F1'leri 0,777 ve 0,822 ile CLIP ViT-L'in (0,871) gerisinde kaldı; ikisinde de doğrulama değeri son turlarda
+duruldu, yani eğitim yarıda kalmadı. Açgözlü seçim 12 ağın hiçbirini CLIP ViT-L'e eklemedi. Ön eğitim verisinin büyüklüğü tek başına
+belirleyici değil; yüz ifadesine en uygun özellikleri OpenAI CLIP'in ön eğitimi veriyor.
 
 **Önceki grup denemesi.** CLIP'ten önce 5 ağın 31 birleşiminin hepsi denenmişti; çok seçenek arasından seçilen grubun doğrulama değeri
 iyimser olur. Açgözlü seçim bu yüzden kullanılıyor. ResNet50 20 turun sonunda hâlâ öğreniyordu (eğitim kaybı 1,19); 40 tur ve öğrenme

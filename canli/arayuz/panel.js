@@ -228,7 +228,7 @@ $("#oynat").onclick = () => {
 };
 
 /* Modeller */
-const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2", convnext_base: "ConvNeXt-Base", swin: "Swin-B", clip_vit: "CLIP ViT-B/16", clip_vit_l: "CLIP ViT-L/14", yolov8m: "YOLOv8m", yolo11m: "YOLO11m", yolo26m: "YOLO26m", yolo26l: "YOLO26l", yolo26x: "YOLO26x", "rtdetr-l": "RT-DETR-L" };
+const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2", convnext_base: "ConvNeXt-Base", swin: "Swin-B", clip_vit: "CLIP ViT-B/16", clip_vit_l: "CLIP ViT-L/14", siglip_l: "SigLIP 2 ViT-L/16", dfn_vit_l: "DFN CLIP ViT-L/14", yolov8m: "YOLOv8m", yolo11m: "YOLO11m", yolo26m: "YOLO26m", yolo26l: "YOLO26l", yolo26x: "YOLO26x", "rtdetr-l": "RT-DETR-L" };
 function modelCiz(s) {
   // Doğrulamada en iyi model grubu canlıda kullanılır; tek modellerle aynı grafikte gösterilir.
   const grup = [...s.duygu_birlesik].sort((x, y) => y["Doğrulama F1"] - x["Doğrulama F1"])[0];

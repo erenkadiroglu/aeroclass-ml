@@ -168,7 +168,7 @@ def duygu() -> None:
     if not (KOK / b / "derin.csv").exists():
         print("duygu: derin.csv yok, atlandı")
         return
-    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception", "convnext": "ConvNeXt", "efficientnet": "EfficientNetV2", "convnext_base": "ConvNeXt-Base", "swin": "Swin-B", "clip_vit": "CLIP ViT-B/16", "clip_vit_l": "CLIP ViT-L/14"}
+    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception", "convnext": "ConvNeXt", "efficientnet": "EfficientNetV2", "convnext_base": "ConvNeXt-Base", "swin": "Swin-B", "clip_vit": "CLIP ViT-B/16", "clip_vit_l": "CLIP ViT-L/14", "siglip_l": "SigLIP 2 ViT-L/16", "dfn_vit_l": "DFN CLIP ViT-L/14"}
     g, d = pd.read_csv(KOK / b / "geleneksel.csv"), pd.read_csv(KOK / b / "derin.csv")
     if (KOK / b / "birlestirme.csv").exists():
         grup = pd.read_csv(KOK / b / "birlestirme.csv").sort_values("Doğrulama F1", ascending=False).iloc[:1]
