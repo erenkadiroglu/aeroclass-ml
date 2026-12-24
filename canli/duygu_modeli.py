@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import sys
 from pathlib import Path
@@ -44,9 +45,24 @@ class DuyguModeli:
         return s / s.sum()
 
 
-def varsayilan() -> Path:
-    """Doğrulama kümesindeki sıraya göre eldeki en iyi model."""
-    for ad in ("vgg19.onnx", "xception.onnx", "cnn.onnx"):
-        if (yol := KOK / "modeller" / f"duygu_{ad}").exists():
-            return yol
-    return KOK / "modeller" / "duygu_hog_svm.joblib"
+class Birlesik:
+    """Birden çok modelin olasılıklarının ortalaması (duygu/birlestir.py)."""
+
+    def __init__(self, yollar: list[Path]) -> None:
+        self.modeller = [DuyguModeli(y) for y in yollar]
+        self.ad = " + ".join(m.ad.removeprefix("duygu_") for m in self.modeller)
+
+    def olasilik(self, yuz_bgr: np.ndarray) -> np.ndarray:
+        return np.mean([m.olasilik(yuz_bgr) for m in self.modeller], axis=0)
+
+
+def varsayilan() -> list[Path]:
+    """Doğrulama kümesindeki sıraya göre, dosyaları bu bilgisayarda bulunan en iyi model ya da model grubu."""
+    tablo = KOK / "sonuclar" / "duygu" / "birlestirme.csv"
+    if tablo.exists():
+        with tablo.open(encoding="utf-8") as f:
+            for s in sorted(csv.DictReader(f), key=lambda s: -float(s["Doğrulama F1"])):
+                yollar = [KOK / "modeller" / f"duygu_{ad}.onnx" for ad in s["Model"].split(" + ")]
+                if all(y.exists() for y in yollar):
+                    return yollar
+    return [KOK / "modeller" / "duygu_hog_svm.joblib"]

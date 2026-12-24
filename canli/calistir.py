@@ -32,7 +32,7 @@ KOK = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KOK / "yorgunluk"), str(KOK / "canli")]
 from hizala import hizala  # noqa: E402
 
-from duygu_modeli import SINIFLAR, DuyguModeli, varsayilan  # noqa: E402
+from duygu_modeli import SINIFLAR, Birlesik, varsayilan  # noqa: E402
 from oznitelik import ADLAR, PENCERE_SN, SECILI, pencere_oznitelik  # noqa: E402
 from panel import Panel  # noqa: E402
 from yuz import AGIZ, SAG_GOZ, SOL_GOZ, SUTUNLAR, YuzOlcer, model_yolu  # noqa: E402
@@ -130,10 +130,10 @@ def bas_bolgesi(kare: np.ndarray, kutu: np.ndarray) -> tuple[np.ndarray, int, in
 
 
 class Analiz:
-    def __init__(self, yolo: str, duygu: Path, en_cok_yuz: int, yolo_aralik: float = 0.5, bekle: bool = False) -> None:
+    def __init__(self, yolo: str, duygu: list[Path], en_cok_yuz: int, yolo_aralik: float = 0.5, bekle: bool = False) -> None:
         from ultralytics import YOLO
 
-        self.yolo, self.duygu, self.en_cok = YOLO(yolo), DuyguModeli(duygu), en_cok_yuz
+        self.yolo, self.duygu, self.en_cok = YOLO(yolo), Birlesik(duygu), en_cok_yuz
         y = joblib.load(KOK / "modeller" / "yorgunluk.joblib")
         assert y["oznitelikler"] == SECILI, "yorgunluk modeli eski özniteliklerle eğitilmiş"
         self.yorgun = y["model"]
@@ -362,7 +362,7 @@ def main() -> None:
     p.add_argument("--kaynak", default=os.environ.get("TAPO_URL"))
     p.add_argument("--yolo", default="yolo26m.pt")
     p.add_argument("--yolo-aralik", type=float, default=0.5, help="kişi bulma aralığı (sn)")
-    p.add_argument("--duygu", type=Path, default=varsayilan())
+    p.add_argument("--duygu", type=Path, nargs="+", default=varsayilan(), help="birden çok model verilirse olasılıkları ortalanır")
     p.add_argument("--en-cok-yuz", type=int, default=8)
     p.add_argument("--cikti", type=Path, default=KOK / "veri" / "canli" / "dakika.csv")
     p.add_argument("--goster", action="store_true", help="panel yerine sade OpenCV penceresi")
@@ -381,7 +381,7 @@ def main() -> None:
     if not p.goster:
         import webbrowser
 
-        panel = Panel(DURUMLAR, SINIFLAR, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad.removeprefix("duygu_")}, p.port)
+        panel = Panel(DURUMLAR, SINIFLAR, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.port)
         print("Panel:", panel.adres, flush=True)
         webbrowser.open(panel.adres)
     no, t, zaman = 0, 0.0, deque(maxlen=30)

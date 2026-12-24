@@ -1,0 +1,8 @@
+Model,Doğrulama F1,Doğruluk,F1 (macro)
+vgg19 + xception + cnn,0.795,0.87,0.799
+vgg19,0.789,0.86,0.787
+vgg19 + xception,0.778,0.868,0.792
+vgg19 + cnn,0.778,0.863,0.793
+xception + cnn,0.753,0.852,0.774
+xception,0.739,0.837,0.753
+cnn,0.71,0.795,0.706
