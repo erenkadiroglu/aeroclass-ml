@@ -4,7 +4,7 @@ BİL 415 Makine Öğrenmesi dersi projesinin "insanlar ne durumda?" bölümü. H
 
 | Bölüm | Soru | Veri (tamamı gerçek) | Yöntem |
 |---|---|---|---|
-| [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception, ConvNeXt, EfficientNetV2 |
+| [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception, ConvNeXt, EfficientNetV2, Swin-B, CLIP ViT-B/L |
 | [`yorgunluk/`](yorgunluk) | Uyanık mı, uykulu mu? | UTA-RLDD | Yüz noktaları + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`dikkat/`](dikkat) | Odaklanmış mı, dikkati dağınık mı? | DAiSEE | Baş/göz hareketi + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`kisi_sayisi/`](kisi_sayisi) | Sensörler kaç kişi diyor? | SDU üniversite binası; etiket: kamera sayımı | Doğrusal/polinom/Ridge/Lasso/karar ağacı/RF/SVR |

@@ -162,7 +162,8 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 1. RAF-DB hazırlanır; eğitim ve test arasında kopya görüntü var mı bakılır; eğitimin %15'i doğrulama olarak ayrılır.
 2. **Geleneksel:** HOG öznitelikleri → LR, SVM, KNN, RF (GridSearchCV).
 3. **Derin:** sıfırdan küçük CNN (3–4 evrişim bloğu, dropout, early stopping).
-4. **Transfer:** VGG19, ResNet50, Xception. Önce yalnızca son katman, sonra düşük öğrenme oranıyla üst bloklar eğitilir.
+4. **Transfer:** VGG19, ResNet50, Xception; ek olarak ConvNeXt, EfficientNetV2, Swin-B ve CLIP ViT (B/16, L/14). Önce yalnızca son katman,
+   sonra bütün ağ düşük öğrenme hızıyla eğitilir. Büyük ağlarda alt katmanların hızı kademeli olarak düşürülür (katman bazlı azalma).
 5. Seçilen model FER2013'te hiç eğitilmeden sınanır: başka veride ne kadar düşüyor?
 6. Canlı sınav: ekip üyeleri Tapo C200 önünde 2, 3, 4 ve 5 metrede ifade gösterir; yalnızca test için kullanılır.
 
@@ -181,15 +182,29 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 | Xception | 0,757 | 0,753 | 0,837 | 0,753 |
 | ConvNeXt-Tiny | 0,784 | 0,784 | 0,863 | 0,783 |
 | EfficientNetV2-S | 0,698 | 0,713 | 0,784 | 0,701 |
-| **VGG19 + ConvNeXt + EfficientNet ortalaması (seçilen)** | | | **0,875** | **0,803** |
+| ConvNeXt-Base | 0,713 | 0,737 | 0,810 | 0,721 |
+| Swin-B | 0,756 | 0,758 | 0,844 | 0,756 |
+| CLIP ViT-B/16 | 0,850 | 0,841 | 0,903 | 0,845 |
+| **CLIP ViT-L/14 (seçilen)** | **0,894** | **0,879** | **0,925** | **0,886** |
 
-Tek modellerin en iyisi **VGG19** (doğrulama F1 0,789). Canlıda **üç ağın olasılık ortalaması** kullanılır: 5 ağın bütün birleşimleri doğrulama
-kümesinde karşılaştırıldı (`duygu/birlestir.py`), en yükseği bu grup (0,814). 31 seçenek arasından seçildiği için doğrulama değeri iyimserdir; dürüst sayı testtir:
-0,859 → **0,875** doğruluk. Test kümesinde biraz daha iyi gruplar da var (0,882), ama seçim teste bakılarak yapılmaz. En zayıf sınıflar korkmuş (%57) ve iğrenmiş (%64).
-ResNet50 20 turun sonunda hâlâ öğreniyordu (eğitim kaybı 1,19; VGG19'da 0,62), yani bu tarifle yetersiz eğitildi.
+**Seçim.** Doğrulama F1'i en yüksek tek ağ CLIP ViT-L/14'tür (0,871; ikinci CLIP ViT-B/16, 0,843). Ağ grupları açgözlü ileri seçimle
+denendi (`duygu/birlestir.py`): en iyi ağdan başlanır, doğrulama F1'ini en az 0,002 artıran ağ eklenir. CLIP ViT-L'e hiçbir ağ eklenmeyince
+canlıda tek ağ olarak kullanılır. Önceki seçim olan VGG19 + ConvNeXt + EfficientNet ortalamasına göre test doğruluğu **0,875 → 0,925**
+(+5,0 puan; fotoğraflar 2.000 kez yeniden örneklenerek %95 aralık +3,8 / +6,1), macro-F1 0,803 → 0,886. En zor iki sınıf korkmuş
+(%57 → %77) ve iğrenmiş (%64 → %79) oldu. Yayımlanmış en iyi RAF-DB sonuçları %92 civarındadır.
 
-**ResNet50 uzun eğitim** (40 tur, öğrenme hızı 3e-4): doğrulama F1 0,763, test doğruluğu **0,823**, F1 0,745. Yani düşük sonuç modelden
-değil eğitim süresinden kaynaklanıyordu. Diğer modeller bu tarifle eğitilmediği için ana tabloya konmadı. Seçim değişmedi.
+**Neden CLIP?** CLIP, internetten toplanmış 400 milyon fotoğraf-metin çiftiyle ön eğitilmiştir; bu veri ImageNet'in nesne
+sınıflarına göre çok daha çeşitli insan fotoğrafı içerir. Aynı büyüklükteki Swin-B ve ConvNeXt-Base ImageNet ön eğitimiyle geride kaldı. ConvNeXt-Base'in eğitim kaybı
+20 turun sonunda hâlâ düşüyordu: katman bazlı azalma bu derin ağın alt katmanlarını muhtemelen
+fazla yavaşlattı. Yeniden ayarlanmadı, çünkü aynı süre CLIP ViT-L'e ayrıldı.
+
+**Önceki grup denemesi.** CLIP'ten önce 5 ağın 31 birleşiminin hepsi denenmişti; çok seçenek arasından seçilen grubun doğrulama değeri
+iyimser olur. Açgözlü seçim bu yüzden kullanılıyor. ResNet50 20 turun sonunda hâlâ öğreniyordu (eğitim kaybı 1,19); 40 tur ve öğrenme
+hızı 3e-4 ile test doğruluğu **0,823**'e çıktı, yani düşük sonuç modelden değil eğitim süresinden kaynaklanıyordu.
+
+**Hız.** CLIP ViT-L 303 milyon parametrelidir (ONNX 1,2 GB). 4 çekirdekli bir işlemcide yüz başına yaklaşık 1,4 saniye sürer (yüz ve
+aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade ayrı bir iş parçacığında okunur, görüntü akışını yavaşlatmaz; panelin
+"ifade" süresi gerçek hızı gösterir. Ekran kartı yoksa `--duygu modeller/duygu_clip_vit.onnx` ile CLIP ViT-B kullanılır (test 0,903).
 
 **Dış sınav, FER2013** (7.178 fotoğraf; 48×48, gri; en sık sınıf 0,247):
 
@@ -202,7 +217,7 @@ değil eğitim süresinden kaynaklanıyordu. Diğer modeller bu tarifle eğitilm
 
 Sıralama aynı kaldı, ama başarı farklı koşullarda belirgin düşüyor. Canlı kamerada RAF-DB'deki doğruluk beklenmemelidir.
 
-**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. (Bağımsız bir öğrenci projesi ResNet50 ile 0,84 doğruluk bildiriyor.)
+**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,925 ve 0,886.
 
 ### B. Yorgunluk
 

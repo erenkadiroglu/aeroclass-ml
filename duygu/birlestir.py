@@ -55,6 +55,7 @@ EN_AZ_ARTIS = 0.002
 def main() -> None:
     a = argparse.ArgumentParser()
     a.add_argument("--modeller", nargs="+", required=True)
+    a.add_argument("--onceki", nargs="+", help="karşılaştırılacak eski model ya da grup (verilmezse en iyi tek ağ)")
     a = a.parse_args()
     d = liste()
     y = {k: d[d.kume == k].sinif.values for k in ("dogrulama", "test")}
@@ -72,10 +73,10 @@ def main() -> None:
             break
         grup, yol = aday["Model"].split(" + "), [*yol, aday]
 
-    r = np.random.default_rng(0)
-    dogru_g, dogru_t = yol[-1]["_o"] == y["test"], tekler[0]["_o"] == y["test"]
+    r, ref = np.random.default_rng(0), puan(a.onceki) if a.onceki else tekler[0]
+    dogru_g, dogru_t = yol[-1]["_o"] == y["test"], ref["_o"] == y["test"]
     fark = [np.mean(dogru_g[i] - dogru_t[i].astype(float)) for i in (r.integers(0, len(y["test"]), len(y["test"])) for _ in range(2000))]
-    print(f"Seçilen: {yol[-1]['Model']} | testte {tekler[0]['Model']} tek başına göre doğruluk farkı "
+    print(f"Seçilen: {yol[-1]['Model']} | testte {ref['Model']} ile arasındaki doğruluk farkı "
           f"{dogru_g.mean() - dogru_t.mean():+.3f} (%95 aralık {np.percentile(fark, 2.5):+.3f} / {np.percentile(fark, 97.5):+.3f})")
     s = pd.DataFrame([{k: v for k, v in x.items() if k != "_o"} for x in yol + tekler[1:]]).round(3)
     s.insert(1, "Adım", [*range(1, len(yol) + 1), *[""] * (len(tekler) - 1)])

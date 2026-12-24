@@ -1,7 +1,9 @@
 """Sıfırdan CNN ve transfer öğrenme (6. ve 7. hafta): VGG19, ResNet50, Xception; ek olarak ConvNeXt, EfficientNetV2, Swin ve CLIP ViT (B/16, L/14).
 GPU gerektirir (Kaggle).
 
-    python duygu/derin.py --modeller cnn vgg19 resnet50 xception --cikti /kaggle/working/duygu
+    python duygu/derin.py --cikti /kaggle/working/duygu                                   # ilk altı ağ
+    python duygu/derin.py --modeller clip_vit swin convnext_base --cikti /kaggle/working/b
+    python duygu/derin.py --modeller clip_vit_l --epoch-ince 15 --cikti /kaggle/working/l   # T4'te yaklaşık 2 saat
 
 - Transfer iki aşamalıdır: önce yalnızca son katman, sonra tüm ağ düşük öğrenme oranıyla eğitilir.
 - Büyük ağlarda (ConvNeXt-Base, Swin, ViT) alt katmanlar daha düşük hızla eğitilir (katman bazlı azalma): ön eğitimde öğrenilen
@@ -165,7 +167,7 @@ def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
 
 def main() -> None:
     a = argparse.ArgumentParser()
-    a.add_argument("--modeller", nargs="+", default=list(AGLAR), choices=list(AGLAR))
+    a.add_argument("--modeller", nargs="+", default=list(AGLAR)[:6], choices=list(AGLAR))
     a.add_argument("--cikti", type=Path, required=True)
     a.add_argument("--epoch-cnn", type=int, default=60)
     a.add_argument("--epoch-bas", type=int, default=3)

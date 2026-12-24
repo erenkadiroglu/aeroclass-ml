@@ -1,6 +1,6 @@
 Model,Adım,Doğrulama F1,Doğruluk,F1 (macro)
-clip_vit,1,0.843,0.903,0.845
-clip_vit + efficientnet,2,0.848,0.898,0.84
+clip_vit_l,1,0.871,0.925,0.886
+clip_vit,,0.843,0.903,0.845
 vgg19,,0.789,0.86,0.787
 convnext,,0.786,0.863,0.783
 swin,,0.752,0.844,0.756
