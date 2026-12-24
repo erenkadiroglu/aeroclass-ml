@@ -213,9 +213,13 @@ aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade a
 | SVM (HOG) | 0,749 | 0,291 | 0,209 |
 | CNN | 0,795 | 0,466 | 0,390 |
 | Xception | 0,837 | 0,488 | 0,403 |
-| **VGG19** | **0,859** | **0,499** | **0,422** |
+| VGG19 | 0,859 | 0,499 | 0,422 |
+| CLIP ViT-B/16 | 0,903 | 0,600 | 0,506 |
+| **CLIP ViT-L/14 (seçilen)** | **0,925** | **0,634** | **0,546** |
 
-Sıralama aynı kaldı, ama başarı farklı koşullarda belirgin düşüyor. Canlı kamerada RAF-DB'deki doğruluk beklenmemelidir.
+Başarı farklı koşullarda belirgin düşüyor; canlı kamerada RAF-DB'deki doğruluk beklenmemelidir. Ama CLIP'in farkı yabancı fotoğraflarda
+büyüyor: RAF-DB'de VGG19'dan 6,6 puan iyi, FER2013'te 13,5 puan. Canlı kamera da eğitim verisinden farklı olduğu için seçimin asıl kazancı
+budur. FER2013'te en çok korkmuş (%14) ve kızgın (%43) zorlanıyor; korkmuşların çoğu üzgün sanılıyor. FER2013 seçim için kullanılmadı.
 
 **Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,925 ve 0,886.
 
