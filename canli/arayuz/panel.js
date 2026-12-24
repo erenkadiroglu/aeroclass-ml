@@ -228,7 +228,7 @@ $("#oynat").onclick = () => {
 };
 
 /* Modeller */
-const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2" };
+const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2", convnext_base: "ConvNeXt-Base", swin: "Swin-B", clip_vit: "CLIP ViT-B/16", yolov8m: "YOLOv8m", yolo11m: "YOLO11m", yolo26m: "YOLO26m", yolo26l: "YOLO26l", yolo26x: "YOLO26x", "rtdetr-l": "RT-DETR-L" };
 function modelCiz(s) {
   // Doğrulamada en iyi model grubu canlıda kullanılır; tek modellerle aynı grafikte gösterilir.
   const grup = [...s.duygu_birlesik].sort((x, y) => y["Doğrulama F1"] - x["Doğrulama F1"])[0];
@@ -238,6 +238,7 @@ function modelCiz(s) {
     { soru: "Yüz ifadesi ne?", d: s.duygu, a: "Doğruluk", sec: enIyi(s.duygu, "Doğrulama F1"), yaz: (v) => "%" + sayi(100 * v), olcut: "test doğruluğu, 3.068 fotoğraf", metin: "Yedi ifade. Klasik modeller, sıfırdan CNN ve transfer öğrenme karşılaştırıldı. Canlıda en iyi grubun olasılıkları ortalanır.", not: "Model yüz ifadesini okur, kişinin gerçekte ne hissettiğini bilemez. Veri: RAF-DB." },
     { soru: "Uyanık mı, uykulu mu?", d: s.yorgunluk, a: "Doğruluk", sec: s.yorgunluk_secilen[0]?.secilen, yaz: (v) => "%" + sayi(100 * v), olcut: "doğruluk, hiç görülmemiş 48 kişi", metin: "Göz kapanma süreleri, göz açıklığı ve esneme kişinin kendi normaliyle karşılaştırılır; karar son bir dakikaya dayanır.", not: "Canlıda uykulu yazısı 0,65 eşiğiyle verilir: yanlış alarm azalır, bazı uykulular kaçar. Veri: UTA-RLDD." },
     { soru: "Odaklanmış mı, dikkati dağınık mı?", d: s.dikkat, a: "Test ROC-AUC", sec: s.dikkat_secilen[0]?.secilen, yaz: (v) => sayi(v, 2), olcut: "ROC-AUC, hiç görülmemiş 21 kişi (0,50 rastgele)", metin: "Son 10 saniyedeki baş, bakış ve yüz kası hareketleri değerlendirilir. Telefon ve başını çevirme doğrudan görülür.", not: "Tek kişi için kesin hüküm vermez; sınıfın oranına ve değişimine bakılmalıdır. Veri: DAiSEE." },
+    { soru: "Kişileri hangi model buluyor?", d: s.yolo ?? [], a: "AP", sec: sabit.modeller?.kisi ?? enIyi(s.yolo ?? [], "AP"), yaz: (v) => sayi(v, 3), olcut: "AP, COCO'dan rastgele 500 fotoğraf, yalnızca kişi", metin: "YOLOv8, YOLO11, YOLO26 ve transformer tabanlı RT-DETR aynı fotoğraflarda karşılaştırıldı. Sınıftaki kişi sayısı ve yüz kadrajları buradan gelir.", not: "Fark en çok uzaktaki küçük kişilerde: arka sıralar için en büyük model seçildi. Veri: COCO val2017, modellerin eğitimde görmediği fotoğraflar." },
     { soru: "Sensörler kaç kişi diyor?", d: s.kisi_sayisi, a: "Test MAE", sec: enIyi(s.kisi_sayisi, "Doğrulama MAE", -1), yaz: (v) => sayi(v, 2), olcut: "ortalama hata (kişi), hiç görülmemiş 9 gün; düşük olan iyi", metin: "CO₂, sıcaklık, nem, ışık ve havalandırmadan regresyon. Etiket kameranın sayımıdır.", not: "Sınıfta sensör olmadığı için canlı çalışmaz. Veri: SDU üniversite binası." },
   ];
   $("#modeller").innerHTML = `<h2>Hangi modeller karşılaştırıldı, hangisi seçildi?</h2><p>Bütün sonuçlar modelin eğitimde hiç görmediği kişilerden, günlerden veya fotoğraflardan gelir. Mavi çubuk seçilen modeli gösterir.</p>` +
@@ -257,7 +258,7 @@ async function baslat() {
   akis();
   gecmisAl(); setInterval(gecmisAl, 5000);
   new ResizeObserver(() => { if (!$("#canli").hidden) zamanCiz(); if (!$("#sensor").hidden) sensorCiz(); }).observe(document.body);
-  json("/sonuclar").then(modelCiz);
+  Promise.all([json("/sonuclar"), json("/sabit")]).then(([s, b]) => { sabit.modeller = b.modeller; modelCiz(s); }); // canlıda kullanılan YOLO işaretlensin
   sensor = await json("/sensor");
   $("#oda").innerHTML = [...new Set(sensor.map((s) => s.oda))].sort().map((o) => `<option value="${o}">${ODA[o] ?? o + ". oda"}</option>`).join("");
   gunler();

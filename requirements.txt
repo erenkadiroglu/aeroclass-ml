@@ -13,4 +13,5 @@ timm
 onnx
 onnxruntime
 ultralytics
+pycocotools
 pytest

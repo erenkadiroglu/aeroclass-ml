@@ -59,6 +59,9 @@ CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.
 python canli/calistir.py --kaynak 0
 ```
 
+Kişi bulma modeli YOLO26x'tir; YOLOv8, YOLO11, YOLO26 ve RT-DETR aynı COCO fotoğraflarında karşılaştırılarak seçildi
+(`canli/yolo_karsilastir.py`, sonuç `sonuclar/canli/yolo.csv`). İlk çalıştırmada kendiliğinden indirilir.
+
 Sonuçlar tarayıcıda kendiliğinden açılan panelde görünür (`http://127.0.0.1:8765`). Panel yalnızca bu bilgisayardan açılır ve internet istemez:
 
 - **Canlı:** görüntü, kişi başına durum ve nedeni, sınıf özeti, yüz ifadeleri ve ders boyunca değişim. "Yüzleri gizle" düğmesi yüzleri mozaikler.

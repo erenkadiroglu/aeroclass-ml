@@ -2,6 +2,10 @@
 
     python duygu/birlestir.py --modeller vgg19 xception convnext efficientnet
 
+Seçim açgözlü ileri seçimdir (Caruana vd., 2004): doğrulamada en iyi tek ağla başlanır, her adımda doğrulama F1'ini en çok
+artıran ağ eklenir; artış 0,002'nin altına düşünce durulur. Bütün birleşimleri denemek (9 ağda 511) doğrulama kümesine aşırı uyar.
+Test kümesinde en iyi tek ağa göre fark, fotoğraflar yeniden örneklenerek %95 güven aralığıyla verilir.
+
 modeller/duygu_<ad>.onnx dosyalarını kullanır; olasılıklar veri/duygu_olasilik/ altında saklanır.
 """
 
@@ -9,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from itertools import combinations
 
 import numpy as np
 import pandas as pd
@@ -46,22 +49,38 @@ def olasilik(ad: str, d: pd.DataFrame) -> dict[str, np.ndarray]:
     return sonuc
 
 
+EN_AZ_ARTIS = 0.002
+
+
 def main() -> None:
     a = argparse.ArgumentParser()
     a.add_argument("--modeller", nargs="+", required=True)
     a = a.parse_args()
     d = liste()
     y = {k: d[d.kume == k].sinif.values for k in ("dogrulama", "test")}
-    p, satir = {ad: olasilik(ad, d) for ad in a.modeller}, []
-    for n in range(1, len(a.modeller) + 1):
-        for grup in combinations(a.modeller, n):
-            o = {k: np.mean([p[g][k] for g in grup], axis=0).argmax(1) for k in y}
-            satir.append({"Model": " + ".join(grup), "Doğrulama F1": f1_score(y["dogrulama"], o["dogrulama"], average="macro"), "Doğruluk": accuracy_score(y["test"], o["test"]), "F1 (macro)": f1_score(y["test"], o["test"], average="macro")})
-    s = pd.DataFrame(satir).round(3).sort_values("Doğrulama F1", ascending=False)
+    p = {ad: olasilik(ad, d) for ad in a.modeller}
+
+    def puan(grup: list[str]) -> dict:
+        o = {k: np.mean([p[g][k] for g in grup], axis=0).argmax(1) for k in y}
+        return {"Model": " + ".join(grup), "Doğrulama F1": f1_score(y["dogrulama"], o["dogrulama"], average="macro"), "Doğruluk": accuracy_score(y["test"], o["test"]), "F1 (macro)": f1_score(y["test"], o["test"], average="macro"), "_o": o["test"]}
+
+    tekler = sorted((puan([m]) for m in a.modeller), key=lambda r: -r["Doğrulama F1"])
+    grup, yol = [tekler[0]["Model"]], [tekler[0]]
+    while len(grup) < len(a.modeller):
+        aday = max((puan([*grup, m]) for m in a.modeller if m not in grup), key=lambda r: r["Doğrulama F1"])
+        if aday["Doğrulama F1"] - yol[-1]["Doğrulama F1"] < EN_AZ_ARTIS:
+            break
+        grup, yol = aday["Model"].split(" + "), [*yol, aday]
+
+    r = np.random.default_rng(0)
+    dogru_g, dogru_t = yol[-1]["_o"] == y["test"], tekler[0]["_o"] == y["test"]
+    fark = [np.mean(dogru_g[i] - dogru_t[i].astype(float)) for i in (r.integers(0, len(y["test"]), len(y["test"])) for _ in range(2000))]
+    print(f"Seçilen: {yol[-1]['Model']} | testte {tekler[0]['Model']} tek başına göre doğruluk farkı "
+          f"{dogru_g.mean() - dogru_t.mean():+.3f} (%95 aralık {np.percentile(fark, 2.5):+.3f} / {np.percentile(fark, 97.5):+.3f})")
+    s = pd.DataFrame([{k: v for k, v in x.items() if k != "_o"} for x in yol + tekler[1:]]).round(3)
+    s.insert(1, "Adım", [*range(1, len(yol) + 1), *[""] * (len(tekler) - 1)])
     print(s.to_string(index=False))
-    secilen = s.Model.iloc[0].split(" + ")
-    o = np.mean([p[g]["test"] for g in secilen], axis=0).argmax(1)
-    np.savetxt(KOK / "sonuclar" / "duygu" / "hata_matrisi_birlesik.csv", confusion_matrix(y["test"], o), fmt="%d", delimiter=",")
+    np.savetxt(KOK / "sonuclar" / "duygu" / "hata_matrisi_birlesik.csv", confusion_matrix(y["test"], yol[-1]["_o"]), fmt="%d", delimiter=",")
     s.to_csv(KOK / "sonuclar" / "duygu" / "birlestirme.csv", index=False)
 
 

@@ -49,6 +49,7 @@ def sonuclar() -> dict:
         "dikkat": _tablo(s / "dikkat" / "modeller.csv"),
         "dikkat_secilen": _tablo(s / "dikkat" / "secilen.csv"),
         "kisi_sayisi": _tablo(s / "kisi_sayisi" / "modeller.csv"),
+        "yolo": _tablo(s / "canli" / "yolo.csv"),
     }
 
 

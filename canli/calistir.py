@@ -475,7 +475,7 @@ def ciz(kare: np.ndarray, a: Analiz, t: float, fps: float, font) -> np.ndarray:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--kaynak", default=os.environ.get("TAPO_URL"))
-    p.add_argument("--yolo", default="yolo26m.pt")
+    p.add_argument("--yolo", default="yolo26x.pt", help="kişi bulma modeli (canli/yolo_karsilastir.py); ilk çalıştırmada indirilir")
     p.add_argument("--yolo-aralik", type=float, default=0.5, help="kişi bulma aralığı (sn)")
     p.add_argument("--duygu", type=Path, nargs="+", default=varsayilan(), help="birden çok model verilirse olasılıkları ortalanır")
     p.add_argument("--en-cok-yuz", type=int, default=8)

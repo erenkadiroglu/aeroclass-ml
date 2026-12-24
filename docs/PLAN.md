@@ -55,21 +55,22 @@ epoch sn), böylece tablolar doğrudan birleşir.
 
 ### Hangi YOLO?
 
-Ultralytics'in yayımladığı COCO sonuçları (640 piksel):
+Üreticinin sayılarına güvenmek yerine adaylar aynı fotoğraflarda ölçüldü (`canli/yolo_karsilastir.py`): COCO val2017'den rastgele
+500 fotoğraf (217'sinde kişi var, 638 kişi), yalnızca "kişi" sınıfı, standart COCO ölçütleri. Bu fotoğrafları modellerin hiçbiri eğitimde görmedi.
 
-| Model | mAP 50-95 | İşlemci süresi (ms) | Rolü |
-|---|---|---|---|
-| YOLO26n | 40,9 | 5,5 | Çok zayıf bilgisayar |
-| YOLO26s | 48,6 | 15,8 | Yedek: canlı akış takılırsa |
-| **YOLO26m** | **53,1** | 47,8 | **Önerilen** |
-| YOLO26l | 55,0 | 59,5 | Aday |
-| YOLO26x | 57,5 | 125,8 | En yüksek doğruluk, en yavaş |
+| Model | AP | AP50 | AP (küçük kişi) | Sayım hatası (MAE) | Parametre (M) |
+|---|---|---|---|---|---|
+| YOLOv8m | 0,593 | 0,834 | 0,363 | 0,30 | 25,9 |
+| YOLO11m | 0,610 | 0,845 | 0,393 | 0,28 | 20,1 |
+| YOLO26m | 0,614 | 0,851 | 0,392 | 0,26 | 21,9 |
+| YOLO26l | 0,625 | 0,855 | 0,420 | 0,27 | 26,3 |
+| **YOLO26x (seçilen)** | **0,645** | **0,864** | **0,441** | 0,28 | 59,0 |
+| RT-DETR-L (transformer) | 0,598 | 0,856 | 0,392 | 0,49 | 33,0 |
 
-- Süreler üreticinin test bilgisayarına aittir; sınıf laptopunda daha uzun olabilir.
-- Saniyede 25 kare gerekmez, birkaç saniyede bir kare yeter. Bu yüzden AeroClass'taki `yolo11s` yerine daha büyük bir modele çıkabiliriz.
-- Arka sıralar için girdi 960 veya 1280 piksel olacak.
-- **Son kararı COCO değil bizim sınıf verir:** `yolo11s`, `yolo26s`, `yolo26m` ve `yolo26l`, elle sayılmış 50 kare üzerinde
-  MAE ile karşılaştırılır. COCO'da iyi olan model, kalabalık sınıfta en iyi olmak zorunda değildir.
+- Eski sürüm (YOLOv8) her ölçütte en geride. Aynı boyda YOLO26 en iyisi; büyüdükçe özellikle **uzaktaki küçük kişilerde** iyileşiyor.
+- Sayım hatası (güven 0,35, 32×32 pikselden büyük kişiler) YOLO26 boyları arasında farksız; kararı küçük kişi başarısı verdi, çünkü sınıfta arka sıralar uzakta.
+- YOLO yarım saniyede bir, görüntüyü bekletmeden ayrı iş parçacığında çalışır; ekran kartında YOLO26x'in süresi sorun değildir.
+  Zayıf bir bilgisayarda `--yolo yolo26m.pt` ile bir alt boy seçilebilir.
 - Lisans: Ultralytics AGPL-3.0'dır. Yeni depo da AGPL-3.0 ile yayımlanacak.
 
 ---
@@ -285,8 +286,8 @@ Yüz ifadesi (A) sınıf için dolaylı bir bilgidir; "odaklanmış / dikkati da
 - **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %34 kadarını yakalar, diğerlerinin %3,9 kadarına yanlış alarm verir. Düşük ilgi
   seyrek olduğu için uyarıların yalnızca %31 kadarı doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
 - **Doğrudan görülen iki neden modelden önce gelir** ve panelde yazılır:
-  - *Telefon:* YOLO26 kişiyle birlikte telefonu da arar. COCO val2017'de (YOLO'nun eğitimde görmediği fotoğraflar) telefonlu kişilerin %70 kadarını
-    bulur, telefonsuzların %1,7 kadarında yanılır (`canli/telefon_testi.py`). Canlıda son 4 saniyelik taramaların çoğunda görülmesi gerekir.
+  - *Telefon:* YOLO26x kişiyle birlikte telefonu da arar. COCO val2017'de (YOLO'nun eğitimde görmediği fotoğraflar) telefonlu kişilerin %76 kadarını
+    bulur, telefonsuzların %1,4 kadarında yanılır (`canli/telefon_testi.py`). Canlıda son 4 saniyelik taramaların çoğunda görülmesi gerekir.
   - *Başka yöne bakma:* baş, kişinin kendi alışılmış yönünden 25 dereceden fazla dönükse. DAiSEE'deki 7.470 ilgili klibin %0,03 kadarında tetiklenir
     (`dikkat/bas_acisi.py`). Düşük ilgili kliplerde de seyrektir; amacı DAiSEE'de bulunmayan "yana dönme" durumunu yakalamaktır.
 - Rastgele bölme 0,757, kişi bazlı bölme 0,735 verir: model kişiyi değil davranışı öğreniyor.

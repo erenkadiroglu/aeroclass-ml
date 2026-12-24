@@ -1,8 +1,11 @@
-"""Sıfırdan CNN ve transfer öğrenme (6. ve 7. hafta): VGG19, ResNet50, Xception; ek olarak ConvNeXt ve EfficientNetV2. GPU gerektirir (Kaggle).
+"""Sıfırdan CNN ve transfer öğrenme (6. ve 7. hafta): VGG19, ResNet50, Xception; ek olarak ConvNeXt, EfficientNetV2, Swin ve CLIP ViT.
+GPU gerektirir (Kaggle).
 
     python duygu/derin.py --modeller cnn vgg19 resnet50 xception --cikti /kaggle/working/duygu
 
 - Transfer iki aşamalıdır: önce yalnızca son katman, sonra tüm ağ düşük öğrenme oranıyla eğitilir.
+- Büyük ağlarda (ConvNeXt-Base, Swin, ViT) alt katmanlar daha düşük hızla eğitilir (katman bazlı azalma): ön eğitimde öğrenilen
+  genel görme bilgisi korunur. Her ağ kendi ön eğitimindeki renk ortalamasıyla beslenir.
 - En iyi epoch doğrulama macro-F1'ine göre seçilir (early stopping). Test kümesine her model için bir kez bakılır.
 - Veri artırma yalnızca gerçek fotoğrafın çevrilmesi, hafif döndürülmesi, kırpılması ve ışığının değişmesidir.
   Görüntü üretme, MixUp ve SMOTE yoktur; dengesizlik sınıf ağırlığıyla ele alınır.
@@ -19,6 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import timm
+import timm.optim
 import torch
 from PIL import Image
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
@@ -29,13 +33,16 @@ from torchvision import transforms as T
 from veri import SINIFLAR, TOHUM, liste
 
 ORT, SAPMA = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
-AGLAR = {  # ad: (timm adı, girdi boyutu, batch)
+AGLAR = {  # ad: (timm adı, girdi boyutu, batch[, ince ayar hızı, katman azalması])
     "cnn": (None, 100, 128),
     "vgg19": ("vgg19_bn.tv_in1k", 224, 64),
     "resnet50": ("resnet50.a1_in1k", 160, 64),
     "xception": ("legacy_xception.tf_in1k", 160, 64),
     "convnext": ("convnext_tiny.fb_in22k_ft_in1k", 224, 64),
     "efficientnet": ("tf_efficientnetv2_s.in21k_ft_in1k", 224, 64),
+    "convnext_base": ("convnext_base.fb_in22k_ft_in1k", 224, 48, 1e-4, 0.8),
+    "swin": ("swin_base_patch4_window7_224.ms_in22k_ft_in1k", 224, 48, 1e-4, 0.8),
+    "clip_vit": ("vit_base_patch16_clip_224.openai", 224, 48, 3e-5, 0.7),
 }
 
 
@@ -56,9 +63,9 @@ class KucukCNN(nn.Module):
 
 
 class Yuzler(Dataset):
-    def __init__(self, d: pd.DataFrame, boyut: int, egitim: bool) -> None:
+    def __init__(self, d: pd.DataFrame, boyut: int, egitim: bool, ort=ORT, sapma=SAPMA) -> None:
         self.d = d.reset_index(drop=True)
-        son = [T.ToTensor(), T.Normalize(ORT, SAPMA)]
+        son = [T.ToTensor(), T.Normalize(ort, sapma)]
         if egitim:
             self.t = T.Compose([T.RandomResizedCrop(boyut, (0.8, 1.0), (0.9, 1.1)), T.RandomHorizontalFlip(), T.RandomRotation(12), T.ColorJitter(0.3, 0.3, 0.2), T.RandomGrayscale(0.1), *son])
         else:
@@ -89,13 +96,15 @@ def tahmin(ag, yukleyici, cihaz) -> tuple[np.ndarray, np.ndarray]:
 
 def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
     torch.manual_seed(TOHUM)
-    timm_adi, boyut, batch = AGLAR[ad]
-    yuk = {k: DataLoader(Yuzler(d[d.kume == k], boyut, k == "egitim"), batch, shuffle=k == "egitim", num_workers=a.isci, pin_memory=True, drop_last=k == "egitim") for k in ("egitim", "dogrulama", "test")}
+    timm_adi, boyut, batch, *ayar = AGLAR[ad]
+    hiz_ince, azalma = ayar if ayar else (a.hiz_ince, None)
+    ag = (KucukCNN() if timm_adi is None else timm.create_model(timm_adi, pretrained=not a.deneme, num_classes=7, drop_rate=0.3)).to(cihaz)
+    ort, sapma = (tuple(ag.pretrained_cfg["mean"]), tuple(ag.pretrained_cfg["std"])) if timm_adi else (ORT, SAPMA)
+    yuk = {k: DataLoader(Yuzler(d[d.kume == k], boyut, k == "egitim", ort, sapma), batch, shuffle=k == "egitim", num_workers=a.isci, pin_memory=True, drop_last=k == "egitim") for k in ("egitim", "dogrulama", "test")}
     say = d[d.kume == "egitim"].sinif.value_counts().sort_index().values
     agirlik = torch.tensor((say.sum() / (7 * say)) ** 0.5, dtype=torch.float32, device=cihaz)  # karekök: aşırı ağırlığı yumuşatır
     kayip = nn.CrossEntropyLoss(agirlik, label_smoothing=0.1)
-    ag = (KucukCNN() if timm_adi is None else timm.create_model(timm_adi, pretrained=not a.deneme, num_classes=7, drop_rate=0.3)).to(cihaz)
-    asamalar = [("sıfırdan", a.epoch_cnn, 1e-3, False)] if timm_adi is None else [("yalnızca son katman", a.epoch_bas, 1e-3, True), ("tüm ağ", a.epoch_ince, a.hiz_ince, False)]
+    asamalar = [("sıfırdan", a.epoch_cnn, 1e-3, False)] if timm_adi is None else [("yalnızca son katman", a.epoch_bas, 1e-3, True), ("tüm ağ", a.epoch_ince, hiz_ince, False)]
     en_iyi, durum, gecmis, basla = -1.0, None, [], time.time()
     for asama, epoch, hiz, dondur in asamalar:
         if epoch == 0:
@@ -105,8 +114,12 @@ def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
                 p.requires_grad = not dondur
             for p in ag.get_classifier().parameters():
                 p.requires_grad = True
-        opt = torch.optim.AdamW([p for p in ag.parameters() if p.requires_grad], lr=hiz, weight_decay=0.05)
-        plan = torch.optim.lr_scheduler.OneCycleLR(opt, hiz, epochs=epoch, steps_per_epoch=len(yuk["egitim"]), pct_start=0.3)
+        if azalma and not dondur:
+            opt = timm.optim.create_optimizer_v2(ag, "adamw", lr=hiz, weight_decay=0.05, layer_decay=azalma)
+        else:
+            opt = torch.optim.AdamW([p for p in ag.parameters() if p.requires_grad], lr=hiz, weight_decay=0.05)
+        hizlar = [hiz * g.get("lr_scale", 1.0) for g in opt.param_groups]  # OneCycleLR timm'in katman ölçeğini kendisi uygulamaz
+        plan = torch.optim.lr_scheduler.OneCycleLR(opt, hizlar, epochs=epoch, steps_per_epoch=len(yuk["egitim"]), pct_start=0.3)
         olcek, sabir = torch.amp.GradScaler(enabled=cihaz.type == "cuda"), 0
         for e in range(1, epoch + 1):
             ag.train()
@@ -145,7 +158,7 @@ def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
         torch.onnx.export(ag, torch.randn(1, 3, boyut, boyut), str(a.cikti / f"duygu_{ad}.onnx"), input_names=["yuz"], output_names=["skor"], dynamic_axes={"yuz": {0: "n"}, "skor": {0: "n"}}, opset_version=17, dynamo=False)
     except Exception as e:  # ağırlıklar .pt olarak zaten kayıtlı; sonuç kaybolmasın
         print("ONNX HATASI", ad, repr(e)[:300], flush=True)
-    (a.cikti / f"duygu_{ad}.json").write_text(json.dumps({"siniflar": SINIFLAR, "boyut": boyut, "ortalama": ORT, "sapma": SAPMA}, ensure_ascii=False))
+    (a.cikti / f"duygu_{ad}.json").write_text(json.dumps({"siniflar": SINIFLAR, "boyut": boyut, "ortalama": ort, "sapma": sapma}, ensure_ascii=False))
     return {"Model": ad, "Doğrulama F1": en_iyi, **olc(y, o.argmax(1)), "Parametre (M)": sum(p.numel() for p in ag.parameters()) / 1e6, "Süre (dk)": (time.time() - basla) / 60}
 
 
@@ -166,8 +179,8 @@ def main() -> None:
     if a.deneme:
         d = d.groupby(["kume", "sinif"]).head(6)
         a.epoch_cnn = a.epoch_bas = a.epoch_ince = 1
-        for k, (n, b, _) in list(AGLAR.items()):
-            AGLAR[k] = (n, b, 8)
+        for k, (n, b, _, *ayar) in list(AGLAR.items()):
+            AGLAR[k] = (n, b, 8, *ayar)
     cihaz = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print("Cihaz:", cihaz, "|", d.kume.value_counts().to_dict(), flush=True)
     sonuc = []
