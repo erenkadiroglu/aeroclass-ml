@@ -72,7 +72,7 @@ function ciz(resim, b) {
     if (!etiket) continue;
     const ad = k.durum !== null ? buyut(sabit.durumlar[k.durum]) : k.yuz ? "Ölçülüyor" : "Yüz okunamıyor";
     const m = k.ifade ? k.ifade.indexOf(Math.max(...k.ifade)) : -1;
-    const alt = [m >= 0 ? sabit.ifadeler[m] : null, k.yorgun !== null ? "yorgunluk " + yuzde(k.yorgun) : null].filter(Boolean).join(" · ");
+    const alt = [m >= 0 ? sabit.ifadeler[m] : null, k.neden && k.durum === 1 ? k.neden : k.yorgun !== null ? "yorgunluk " + yuzde(k.yorgun) : k.bekleme || null].filter(Boolean).join(" · ");
     c.font = "650 16px Hanken, sans-serif";
     const w1 = c.measureText(ad).width;
     c.font = "500 14px Hanken, sans-serif";
@@ -93,11 +93,11 @@ function doldur(kok, d, oran) {
     s.children[2].textContent = oran ? yuzde(d[i]) : "–";
   });
 }
-let ozetSon = 0;
+let ozetSon = -1e9;
 function ozetle(b) {
   if (performance.now() - ozetSon < 400) return; // rakamlar okunabilsin
   ozetSon = performance.now();
-  const yuz = b.kisiler.filter((k) => k.yuz), olcum = yuz.filter((k) => k.durum !== null), yor = yuz.filter((k) => k.yorgun !== null);
+  const yuz = b.kisiler.filter((k) => k.yuz), olcum = b.kisiler.filter((k) => k.durum !== null), yor = yuz.filter((k) => k.yorgun !== null);
   $("#kisi").textContent = b.sayi;
   $("#okunan").textContent = yuz.length;
   $("#yorgun").textContent = yor.length ? yuzde(yor.reduce((t, k) => t + k.yorgun, 0) / yor.length) : "–";
@@ -108,7 +108,8 @@ function ozetle(b) {
   $("#ozet").dataset.durum = n ? m : "";
   $("#ozet-ust").textContent = n > 1 ? "Sınıfın durumu" : n ? "Kişinin durumu" : "Sınıfın durumu";
   $("#ozet-ana").textContent = !n ? (b.sayi ? "Ölçülüyor" : "Kimse görünmüyor") : n === 1 ? buyut(sabit.durumlar[m]) : `${yuzde(say[m] / n)} ${sabit.durumlar[m]}`;
-  $("#ozet-alt").textContent = n ? `Durumu ölçülen: ${n} / ${b.sayi} kişi` : b.sayi ? "Durum için yaklaşık 15 saniye yüz ölçümü gerekir." : "Kameranın önüne biri geçince ölçüm başlar.";
+  const los = yuz.filter((k) => k.bekleme.startsWith("ışık")).length, bekleyen = yuz.filter((k) => k.bekleme), tek = n === 1 ? olcum[0] : null;
+  $("#ozet-alt").textContent = tek?.neden && m === 1 ? "Neden: " + tek.neden : los ? (b.sayi === 1 ? "Işık yetersiz" : `${los} kişide ışık yetersiz`) + ": göz kırpmalar seçilemediği için uykululuk söylenmiyor." : bekleyen.length ? (b.sayi === 1 ? "Kişinin normali öğreniliyor: " + bekleyen[0].bekleme.split(", ")[1] + ". Uykululuk ondan sonra söylenir." : `${bekleyen.length} kişinin normali öğreniliyor; uykululukları sonra söylenir.`) : n ? `Durumu ölçülen: ${n} / ${b.sayi} kişi` : b.sayi ? "Durum için yaklaşık 15 saniye yüz ölçümü gerekir." : "Kameranın önüne biri geçince ölçüm başlar.";
   const ms = Object.entries(b.ms).map(([k, v]) => `${k} ${sayi(v, 0)} ms`).join(" · ");
   $("#sistem").textContent = `Görüntü kaydedilmez, bu bilgisayardan çıkmaz. Kişi bulma: ${sabit.modeller.kisi} · İfade: ${sabit.modeller.duygu}${ms ? " · Süreler: " + ms : ""}`;
 }
@@ -144,7 +145,7 @@ function zamanCiz() {
   s.setAttribute("viewBox", `0 0 ${G} ${H}`);
   const son = Date.now() / 1000, bas = son - aralik * 60, h = H - alt - ust, w = G - sol;
   let o = [0, 0.5, 1].map((v) => `<line x1="${sol}" x2="${G}" y1="${ust + h * (1 - v)}" y2="${ust + h * (1 - v)}" stroke="#d3dad0"/><text x="${sol - 8}" y="${ust + h * (1 - v) + 4}" text-anchor="end">${yuzde(v)}</text>`).join("");
-  const n = Math.min(aralik * 12, Math.floor(w / 4)), kova = Array.from({ length: n }, () => []);
+  const n = Math.min(aralik * 6, Math.floor(w / 4)), kova = Array.from({ length: n }, () => []);
   for (const g of gecmis) if (g.durum && g.z >= bas) kova[Math.min(n - 1, Math.floor(((g.z - bas) / (son - bas)) * n))]?.push(g.durum);
   kova.forEach((k, i) => {
     let y = ust + h;
@@ -229,16 +230,19 @@ $("#oynat").onclick = () => {
 /* Modeller */
 const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2" };
 function modelCiz(s) {
+  // Doğrulamada en iyi model grubu canlıda kullanılır; tek modellerle aynı grafikte gösterilir.
+  const grup = [...s.duygu_birlesik].sort((x, y) => y["Doğrulama F1"] - x["Doğrulama F1"])[0];
+  if (grup?.Model.includes(" + ")) s.duygu.push({ ...grup, Model: grup.Model.split(" + ").map((m) => DERIN[m] ?? m).join(" + ") });
   const enIyi = (d, a, yon = 1) => d.filter((m) => typeof m[a] === "number").sort((x, y) => yon * (y[a] - x[a]))[0]?.Model;
   const bolum = [
-    { soru: "Yüz ifadesi ne?", d: s.duygu, a: "Doğruluk", sec: enIyi(s.duygu, "Doğrulama F1"), yaz: (v) => "%" + sayi(100 * v), olcut: "test doğruluğu, 3.068 fotoğraf", metin: "Yedi ifade. Klasik modeller, sıfırdan CNN ve transfer öğrenme aynı fotoğraflarda karşılaştırıldı.", not: "Model yüz ifadesini okur, kişinin gerçekte ne hissettiğini bilemez. Veri: RAF-DB." },
-    { soru: "Uyanık mı, uykulu mu?", d: s.yorgunluk, a: "Doğruluk", sec: s.yorgunluk_secilen[0]?.secilen, yaz: (v) => "%" + sayi(100 * v), olcut: "doğruluk, hiç görülmemiş 48 kişi", metin: "Göz kapanma süreleri, göz açıklığı ve esneme 60 saniyelik pencerelerde ölçülür; karar son iki dakikaya dayanır.", not: "Canlıda uykulu yazısı 0,7 eşiğiyle verilir: yanlış alarm azalır, bazı uykulular kaçar. Veri: UTA-RLDD." },
-    { soru: "Odaklanmış mı, dikkati dağınık mı?", d: s.dikkat, a: "Test ROC-AUC", sec: s.dikkat_secilen[0]?.secilen, yaz: (v) => sayi(v, 2), olcut: "ROC-AUC, hiç görülmemiş 21 kişi (0,50 rastgele)", metin: "Son 10 saniyedeki baş, bakış ve yüz kası hareketleri değerlendirilir.", not: "Tek kişi için kesin hüküm vermez; sınıfın oranına ve değişimine bakılmalıdır. Veri: DAiSEE." },
+    { soru: "Yüz ifadesi ne?", d: s.duygu, a: "Doğruluk", sec: enIyi(s.duygu, "Doğrulama F1"), yaz: (v) => "%" + sayi(100 * v), olcut: "test doğruluğu, 3.068 fotoğraf", metin: "Yedi ifade. Klasik modeller, sıfırdan CNN ve transfer öğrenme karşılaştırıldı. Canlıda en iyi grubun olasılıkları ortalanır.", not: "Model yüz ifadesini okur, kişinin gerçekte ne hissettiğini bilemez. Veri: RAF-DB." },
+    { soru: "Uyanık mı, uykulu mu?", d: s.yorgunluk, a: "Doğruluk", sec: s.yorgunluk_secilen[0]?.secilen, yaz: (v) => "%" + sayi(100 * v), olcut: "doğruluk, hiç görülmemiş 48 kişi", metin: "Göz kapanma süreleri, göz açıklığı ve esneme kişinin kendi normaliyle karşılaştırılır; karar son bir dakikaya dayanır.", not: "Canlıda uykulu yazısı 0,65 eşiğiyle verilir: yanlış alarm azalır, bazı uykulular kaçar. Veri: UTA-RLDD." },
+    { soru: "Odaklanmış mı, dikkati dağınık mı?", d: s.dikkat, a: "Test ROC-AUC", sec: s.dikkat_secilen[0]?.secilen, yaz: (v) => sayi(v, 2), olcut: "ROC-AUC, hiç görülmemiş 21 kişi (0,50 rastgele)", metin: "Son 10 saniyedeki baş, bakış ve yüz kası hareketleri değerlendirilir. Telefon ve başını çevirme doğrudan görülür.", not: "Tek kişi için kesin hüküm vermez; sınıfın oranına ve değişimine bakılmalıdır. Veri: DAiSEE." },
     { soru: "Sensörler kaç kişi diyor?", d: s.kisi_sayisi, a: "Test MAE", sec: enIyi(s.kisi_sayisi, "Doğrulama MAE", -1), yaz: (v) => sayi(v, 2), olcut: "ortalama hata (kişi), hiç görülmemiş 9 gün; düşük olan iyi", metin: "CO₂, sıcaklık, nem, ışık ve havalandırmadan regresyon. Etiket kameranın sayımıdır.", not: "Sınıfta sensör olmadığı için canlı çalışmaz. Veri: SDU üniversite binası." },
   ];
   $("#modeller").innerHTML = `<h2>Hangi modeller karşılaştırıldı, hangisi seçildi?</h2><p>Bütün sonuçlar modelin eğitimde hiç görmediği kişilerden, günlerden veya fotoğraflardan gelir. Mavi çubuk seçilen modeli gösterir.</p>` +
     bolum.filter((b) => b.d.length).map((b) => {
-      const ust = Math.max(...b.d.map((m) => m[b.a])), sec = b.d.find((m) => m.Model === b.sec) ?? b.d[0];
+      const ust = b.a === "Test MAE" ? Math.max(...b.d.map((m) => m[b.a])) : 1, sec = b.d.find((m) => m.Model === b.sec) ?? b.d[0];
       return `<section class="model"><div><h3>${b.soru}</h3><b class="buyuk">${b.yaz(sec[b.a])}</b><span class="olcut">${DERIN[sec.Model] ?? sec.Model}, ${b.olcut}</span><p>${b.metin}</p><p class="dipnot">${b.not}</p></div>
       <div class="satirlar">${b.d.map((m) => `<div class="${m === sec ? "sec" : ""}"><span>${(DERIN[m.Model] ?? m.Model).replace("Hiç öğrenmeyen (en sık sınıf)", "Hiç öğrenmeyen").replace("Hiç öğrenmeyen (", "Öğrenmeyen (")}</span><i style="--p:${(100 * m[b.a]) / ust}%"></i><b>${b.yaz(m[b.a])}</b></div>`).join("")}</div></section>`;
     }).join("");

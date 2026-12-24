@@ -165,7 +165,7 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 5. Seçilen model FER2013'te hiç eğitilmeden sınanır: başka veride ne kadar düşüyor?
 6. Canlı sınav: ekip üyeleri Tapo C200 önünde 2, 3, 4 ve 5 metrede ifade gösterir; yalnızca test için kullanılır.
 
-**Sonuç (23 Aralık), RAF-DB testi, 3.068 fotoğraf (ilk dört model HOG + PCA ile):**
+**Sonuç (24 Aralık), RAF-DB testi, 3.068 fotoğraf (ilk dört model HOG + PCA ile):**
 
 | Model | Kesinlik | Hassasiyet | Doğruluk | F1 (macro) |
 |---|---|---|---|---|
@@ -175,15 +175,20 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 | Random Forest | 0,593 | 0,454 | 0,624 | 0,471 |
 | SVM (RBF) | 0,686 | 0,612 | 0,749 | 0,635 |
 | CNN (sıfırdan) | 0,726 | 0,701 | 0,795 | 0,706 |
-| **VGG19** | **0,793** | **0,784** | **0,859** | **0,786** |
+| VGG19 | 0,793 | 0,784 | 0,859 | 0,786 |
 | ResNet50 | 0,616 | 0,639 | 0,729 | 0,626 |
 | Xception | 0,757 | 0,753 | 0,837 | 0,753 |
+| ConvNeXt-Tiny | 0,784 | 0,784 | 0,863 | 0,783 |
+| EfficientNetV2-S | 0,698 | 0,713 | 0,784 | 0,701 |
+| **VGG19 + ConvNeXt + EfficientNet ortalaması (seçilen)** | | | **0,875** | **0,803** |
 
-Seçilen model **VGG19**: doğrulama F1'i en yüksek (0,789). Hedef aşıldı. En zayıf sınıflar korkmuş ve iğrenmiş (ikisinde de %59).
+Tek modellerin en iyisi **VGG19** (doğrulama F1 0,789). Canlıda **üç ağın olasılık ortalaması** kullanılır: 5 ağın bütün birleşimleri doğrulama
+kümesinde karşılaştırıldı (`duygu/birlestir.py`), en yükseği bu grup (0,814). 31 seçenek arasından seçildiği için doğrulama değeri iyimserdir; dürüst sayı testtir:
+0,859 → **0,875** doğruluk. Test kümesinde biraz daha iyi gruplar da var (0,882), ama seçim teste bakılarak yapılmaz. En zayıf sınıflar korkmuş (%57) ve iğrenmiş (%64).
 ResNet50 20 turun sonunda hâlâ öğreniyordu (eğitim kaybı 1,19; VGG19'da 0,62), yani bu tarifle yetersiz eğitildi.
 
 **ResNet50 uzun eğitim** (40 tur, öğrenme hızı 3e-4): doğrulama F1 0,763, test doğruluğu **0,823**, F1 0,745. Yani düşük sonuç modelden
-değil eğitim süresinden kaynaklanıyordu. Diğer modeller bu tarifle eğitilmediği için ana tabloya konmadı. Seçim değişmedi (VGG19: 0,789).
+değil eğitim süresinden kaynaklanıyordu. Diğer modeller bu tarifle eğitilmediği için ana tabloya konmadı. Seçim değişmedi.
 
 **Dış sınav, FER2013** (7.178 fotoğraf; 48×48, gri; en sık sınıf 0,247):
 
@@ -201,7 +206,7 @@ Sıralama aynı kaldı, ama başarı farklı koşullarda belirgin düşüyor. Ca
 ### B. Yorgunluk
 
 1. RLDD videoları tek tek indirilip işlenir ve silinir (`yorgunluk/uzaktan.py`). MediaPipe her yüzde 478 nokta bulur; saniyede yaklaşık 15 kare okunur, yalnızca **sayılar** kaydedilir.
-2. 60 saniyelik pencerelerden öznitelik çıkarılır:
+2. 30 saniyelik pencerelerden (15 saniye arayla) öznitelik çıkarılır:
 
 | Öznitelik | Anlamı |
 |---|---|
@@ -211,7 +216,7 @@ Sıralama aynı kaldı, ama başarı farklı koşullarda belirgin düşüyor. Ca
 | MAR, esneme sayısı | Ağız açıklığı |
 | Baş eğimi ortalaması, sapması | Öne düşme, sallanma |
 
-3. Göz açıklığı kişiden kişiye değiştiği için her pencere, o kişinin etiketsiz ölçümlerine göre normalleştirilir.
+3. **Kişinin kendi normali:** ilk 2 dakikanın ortalaması kişinin normali sayılır; model her ölçümün kendisini ve normalden farkını görür. Etiket gerekmez, canlıda da aynısı yapılır.
 4. NB, LR, KNN, karar ağacı, **RF, SVM** ve üçünün oylaması karşılaştırılır; GridSearchCV iç döngüde de kişileri ayırır (`GroupKFold`).
 5. Test, veri setinin kendi 4 katıyla: her turda 12 kişi hiç görülmemiştir.
 6. Raporlanır: hata matrisi, ROC-AUC, öznitelik önemi, PCA grafiği. Ana problem uyanık/uykulu; üç sınıflı hâli ek sonuç.
@@ -219,30 +224,37 @@ Sıralama aynı kaldı, ama başarı farklı koşullarda belirgin düşüyor. Ca
 **Hedef:** görülmemiş kişilerde, uyanık/uykulu ayrımında doğruluk 0,70 civarı. Düşük görünmesi normaldir: veri setinin makalesinde
 insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışmalarda önce verinin nasıl bölündüğüne bakılmalı.
 
-**Sonuç (24 Aralık), uyanık/uykulu, 48 kişi, 97 video, 1.800 pencere; test kişileri eğitimde yok:**
+**Sonuç (24 Aralık), uyanık/uykulu, 48 kişi, 3.701 pencere; test kişileri eğitimde yok:**
 
-| Model | Doğruluk | F1 (macro) | ROC-AUC | 2 dk doğruluk | 2 dk ROC-AUC | Video doğruluğu |
+| Model | Doğruluk | F1 (macro) | ROC-AUC | 1 dk doğruluk | 1 dk ROC-AUC | Video doğruluğu |
 |---|---|---|---|---|---|---|
 | Hiç öğrenmeyen | 0,497 | 0,462 | 0,495 | 0,497 | 0,495 | 0,500 |
-| Naive Bayes | 0,651 | 0,616 | 0,741 | 0,656 | 0,765 | 0,656 |
-| **Lojistik regresyon (seçilen)** | **0,752** | **0,750** | **0,816** | **0,767** | **0,828** | **0,760** |
-| KNN | 0,686 | 0,686 | 0,763 | 0,686 | 0,772 | 0,698 |
-| Karar ağacı | 0,723 | 0,722 | 0,764 | 0,745 | 0,783 | 0,771 |
-| Random Forest | 0,702 | 0,702 | 0,777 | 0,708 | 0,788 | 0,750 |
-| SVM (RBF) | 0,722 | 0,719 | 0,812 | 0,731 | 0,821 | 0,729 |
-| Oylama (LR+RF+SVM) | 0,751 | 0,750 | 0,811 | 0,754 | 0,819 | 0,750 |
+| Naive Bayes | 0,687 | 0,668 | 0,784 | 0,691 | 0,806 | 0,688 |
+| Lojistik regresyon | 0,732 | 0,731 | 0,819 | 0,745 | 0,834 | 0,750 |
+| KNN | 0,690 | 0,689 | 0,769 | 0,708 | 0,787 | 0,719 |
+| Karar ağacı | 0,723 | 0,721 | 0,766 | 0,735 | 0,793 | 0,781 |
+| Random Forest | 0,705 | 0,704 | 0,800 | 0,714 | 0,813 | 0,698 |
+| SVM (RBF) | 0,729 | 0,727 | 0,803 | 0,738 | 0,818 | 0,740 |
+| **Oylama (LR+RF+SVM) (seçilen)** | **0,739** | **0,738** | **0,820** | **0,750** | **0,834** | **0,771** |
 
-- Hedef (0,70) tutuldu. "2 dk" sütunları, kararı art arda üç pencerenin ortalamasıyla verir; canlıda da böyle yapılır.
-- Canlıda **lojistik regresyon** kullanılır: kişi bazlı ROC-AUC'si en yüksek, üstelik en sade model. SVM ve oylama çok yakın; aradaki fark
-  katlar arası sapmanın (0,05) içinde, bu yüzden "kesin en iyisi" denemez. Model aynı 48 kişiye bakılarak seçildiği için sonuç biraz iyimser olabilir.
-- **Ortam kayması:** ilk sürüm 17 öznitelik kullanıyordu ve yeni bir ortamda uyanık kişilere sık sık "uykulu" diyordu. Her özniteliğin iki veri setinin
-  uyanık kişilerini ne kadar ayırdığı ölçüldü (`sonuclar/yorgunluk/ortam_kaymasi.csv`). Ortamı 0,65'ten iyi ayıran 6 öznitelik çıkarıldı: göz açıklığının
-  ortalaması ve alt ucu, ağız açıklığının ortalaması ve sapması, baş hareketi, baş yatması. Seçim 38 kişiyle yapıldı, etkisi **başka 64 kişide** doğrulandı: 0,5 eşiğinde
-  yanlış "uykulu" oranı %39'dan %25'e indi, RLDD başarısı düşmedi.
-- Random Forest'a göre en önemli iki öznitelik en uzun göz kapanması ve göz açıklığının değişkenliği.
-- **Rastgele bölme tuzağı:** aynı RF, pencereler rastgele bölünürse 0,834, kişiler ayrılırsa 0,695 doğruluk veriyor (ayar aranmadan).
-  Aradaki fark modelin yorgunluğu değil kişiyi tanımasından gelir; doğru sayı kişi bazlı olandır.
-- **Üç sınıf** (145 video, 2.701 pencere): doğruluk 0,455, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
+- Hedef (0,70) tutuldu. "1 dk" sütunları, kararı art arda üç pencerenin ortalamasıyla verir; canlıda da bir dakikaya bakılır.
+- Canlıda **Oylama (LR+RF+SVM)** kullanılır: kişi bazlı ROC-AUC'si en yüksek. Lojistik regresyonla farkı katlar arası sapmanın içinde, "kesin en iyisi" denemez.
+  Model aynı kişilere bakılarak seçildiği için sonuç biraz iyimser olabilir.
+- **Kişisel normal neden gerekli?** İlk canlı denemede (24 Aralık, laptop kamerası, loş oda) gözleri açık kişiye %99 yorgunluk yazıldı. Model herkesin
+  kırpma ve göz kısma alışkanlığını aynı normale göre okuyor, karar da 2 dakika geriye bakıyordu. Kişisel normal, 0,65 eşiğinde yakalanan uykuluyu
+  %51'den %56'ya çıkardı; uyanıkta yanlış alarm %11 yerine %7. Karar süresi 1 dakikaya indi.
+- **Deneyin adilliği:** kişinin normali uyanık kaydından değil, üçüncü kaydından ("az dikkatli") alındı. Uyanık kaydından alınsaydı aynı çekimin
+  ışığı ve oturuşu cevabı ele verirdi.
+- **Uç değerler:** ölçümler eğitimde görülen %2–%98 aralığına çekilir; tek bir uzun esneme olasılığı %99'a fırlatamaz.
+- **Ortam kayması:** ilk sürüm 17 öznitelik kullanıyordu. Ortamı (kamera, oturuş, konuşma) uykudan daha çok anlatan 6 öznitelik, 60 saniyelik pencerelerle
+  38 DAiSEE kişisinde belirlenip çıkarıldı. Yeni pencerelerle güncel tablo: `sonuclar/yorgunluk/ortam_kaymasi.csv`.
+- **Işık sınavı:** gerçek videolar karartılıp kumlandı (`canli/isik_testi.py`, 8 kişi; bu görüntüler eğitimde kullanılmaz). Yalnızca kararan görüntüde göz
+  kapanmalarının %70–82'si, hem karanlık hem kumlu görüntüde %34'ü seçilebiliyor. Parlaklaştırma ve kum temizleme bunu düzeltmedi, yanlış kapanma üretti.
+  Bu yüzden ışık yetmediğinde panel "ışık yetersiz" der ve uykululuk söylemez. Saniyede 30 kare ve titreyen kadraj ise sonucu değiştirmiyor.
+- **Sınır:** kişi derse uykulu başlarsa model bunu onun normali sanabilir.
+- **Rastgele bölme tuzağı:** aynı RF, pencereler rastgele bölünürse 0,880, kişiler ayrılırsa 0,691 doğruluk veriyor (ayar aranmadan).
+  Aradaki fark modelin yorgunluğu değil kişiyi tanımasından gelir; doğru sayı kişi bazlı olandır. Pencereler yarı yarıya örtüştüğü için rastgele bölme ayrıca aynı saniyeleri iki tarafa da koyar.
+- **Üç sınıf** (5.552 pencere): doğruluk 0,457, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
   problem uyanık/uykulu olarak kaldı.
 
 ### D. Dikkat: odaklanmış mı, dikkati dağınık mı?
@@ -270,28 +282,32 @@ Yüz ifadesi (A) sınıf için dolaylı bir bilgidir; "odaklanmış / dikkati da
 
 - Seçim doğrulama kümesine göre yapılır. Oylama iki modelin olasılıklarını ortalar; test AUC'si için %95 güven aralığı 0,70–0,86
   (kişiler yeniden örneklenerek). Oylama, tekli modellerin test sonuçları görüldükten sonra eklendi; lojistik regresyona üstünlüğü testte çok küçük.
-- **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %39'unu yakalar, diğerlerinin %6,4'üne yanlış alarm verir. Düşük ilgi seyrek olduğu
-  için uyarıların yalnızca %24'ü doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
+- **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %34 kadarını yakalar, diğerlerinin %3,9 kadarına yanlış alarm verir. Düşük ilgi
+  seyrek olduğu için uyarıların yalnızca %31 kadarı doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
+- **Doğrudan görülen iki neden modelden önce gelir** ve panelde yazılır:
+  - *Telefon:* YOLO26 kişiyle birlikte telefonu da arar. COCO val2017'de (YOLO'nun eğitimde görmediği fotoğraflar) telefonlu kişilerin %70 kadarını
+    bulur, telefonsuzların %1,7 kadarında yanılır (`canli/telefon_testi.py`). Canlıda son 4 saniyelik taramaların çoğunda görülmesi gerekir.
+  - *Başka yöne bakma:* baş, kişinin kendi alışılmış yönünden 25 dereceden fazla dönükse. DAiSEE'deki 7.470 ilgili klibin %0,03 kadarında tetiklenir
+    (`dikkat/bas_acisi.py`). Düşük ilgili kliplerde de seyrektir; amacı DAiSEE'de bulunmayan "yana dönme" durumunu yakalamaktır.
 - Rastgele bölme 0,757, kişi bazlı bölme 0,735 verir: model kişiyi değil davranışı öğreniyor.
 - Mutlak açı çıkarma kararı teste değil eğitim ve doğrulama kişilerine bakılarak verildi; ancak test kümesi ilk öznitelik setiyle bir kez
   ölçülmüştü (RF 0,777, lojistik regresyon 0,788). Sonuç ilk ölçümden iyi değil, benzer.
 - "Sıkılma" (0,672), "kafa karışıklığı" (0,625) ve "hayal kırıklığı" (0,637) daha zayıf olduğu için canlıya eklenmedi.
-- **Sınır:** açılar kişinin kendi 10 saniyelik ortasına göre ölçülür; başını uzun süre kıpırdatmadan yana çeviren kişi kaçırılabilir.
 - **Elenen aday:** gerçek sınıf videolarından davranış etiketleri (ResNet50 öznitelikleri + lojistik regresyon). Videolarda yalnızca 3 öğrenci grubu var;
   rastgele bölmede F1 0,689, görülmemiş grupta 0,380 (`dikkat/sinif_denemesi.py`).
 
-**"Uykulu" eşiği 0,7:** 0,5 eşiği dersi ilgiyle izleyen kişilerin dörtte birine "uykulu" diyor (`yorgunluk/esik.py`, 64 kişi):
+**"Uykulu" eşiği 0,65** (`yorgunluk/esik.py`; DAiSEE sütunu, normali yalnızca 1 dakikadan öğrenilen 98 kişi):
 
 | Eşik | Yakalanan uykulu (RLDD, kişi bazlı) | Yanlış alarm (RLDD, uyanık) | "Uykulu" denen ilgili kişi (DAiSEE) |
 |---|---|---|---|
-| 0,5 | %70 | %17 | %25 |
-| 0,6 | %60 | %14 | %14 |
-| 0,65 | %56 | %13 | %6 |
-| 0,7 | %51 | %12 | %6 |
-| 0,75 | %46 | %10 | %6 |
-| 0,8 | %39 | %8 | %5 |
+| 0,5 | %69 | %19 | %26 |
+| 0,55 | %64 | %14 | %17 |
+| 0,6 | %60 | %10 | %8 |
+| 0,65 | %56 | %7 | %6 |
+| 0,7 | %52 | %4 | %3 |
+| 0,8 | %39 | %1 | %1 |
 
-Bedeli: uykuluların yarısı kaçar. Ekrandaki yorgunluk yüzdesi eşikten bağımsız olarak gösterilmeye devam eder.
+Ekrandaki yorgunluk yüzdesi eşikten bağımsız olarak gösterilmeye devam eder.
 
 ### C. Sensörlerden kişi sayısı
 
@@ -329,7 +345,7 @@ Sensörler sunumda olmayacağı için model, kişi sayısını **kameraların** 
 ```
 Tapo C200 → YOLO26 (kişi) ─→ kisi_kamera
                  └→ baş bölgesi → MediaPipe ─┬→ duygu modeli (A)
-                                             ├→ 60 sn öznitelik → yorgunluk modeli (B) ─┐
+                                             ├→ 30 sn öznitelik → yorgunluk modeli (B) ─┐
                                              └→ 10 sn öznitelik → dikkat modeli (D) ────┴→ odaklanmış / dağınık / uykulu
                         hepsi → dakikalık satır (görüntü kaydedilmez)
 
@@ -360,18 +376,6 @@ Sıra, uzun süren ve başkasını bekleten işler önce gelecek şekilde kuruld
 
 **Zaman yetmezse atılacaklar, sırayla:** LSTM → üç sınıflı yorgunluk → Xception → FER2013 sınavı.
 **Atılmayacaklar:** kişi/gün bazlı test, hiç öğrenmeyen model kıyası, 6. hafta tablosu.
-
-### Token ve kota kullanımı
-
-- Uzun işler (öznitelik çıkarma, CNN eğitimi) arka planda çalışır; sohbette beklenmez.
-- Her aşama kendi klasöründe, çıktısı dosyada biter. Oturum kesilirse kaldığı yerden devam edilir.
-- Eğitim günlükleri sohbete dökülmez, yalnızca özet tablo okunur. Alt ajan kullanılmaz.
-- Kaggle GPU'su yalnızca A'da kullanılır (haftalık hak yaklaşık 30 saat).
-
-### GitHub
-
-Toplu gönderim, üç nokta: **(1)** 23 Aralık sonu, **(2)** 24 Aralık sonu, **(3)** teslim. Her birinden önce onay alınır. GitHub web
-işleri Chrome eklentisine verilecek hazır metinle yapılır. Commit, PR ve belgelerde yalnızca Eren KADİROĞLU adı bulunur.
 
 ### Klasör düzeni
 

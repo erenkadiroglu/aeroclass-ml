@@ -1,16 +1,22 @@
-"""60 saniyelik pencerelerden yorgunluk öznitelikleri. Eğitim ve canlı kamera aynı fonksiyonu kullanır.
+"""30 saniyelik pencerelerden yorgunluk öznitelikleri. Eğitim ve canlı kamera aynı fonksiyonları kullanır.
 
-Göz açıklığı kişiden kişiye değişir. Bu yüzden EAR, o kişinin son dakikadaki açık-göz düzeyine (90. yüzdelik) bölünür.
+Göz açıklığı kişiden kişiye değişir. Bu yüzden EAR, o kişinin penceredeki açık-göz düzeyine (90. yüzdelik) bölünür.
 Bu normalleştirme etikete ihtiyaç duymaz, dolayısıyla canlıda da aynen uygulanabilir.
+
+Kırpma süresi, göz kısma gibi alışkanlıklar da kişiye özgüdür. Kişinin ilk 2 dakikası onun "normali" sayılır; model hem ölçümün
+kendisini hem de normalden farkını görür (kalibre). Uyanıkta %10 yanlış alarmla yakalanan uykulu oranı
+%51'den %60'a çıkar (yorgunluk/esik.py).
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 
-PENCERE_SN = 60
-KAYMA_SN = 30
+PENCERE_SN = 30
+KAYMA_SN = 15
+NORMAL_SN = 120  # kişinin normalinin öğrenildiği süre
 KAPALI_ESIK = 0.6  # açık göz düzeyinin %60'ının altı "kapalı"
 ESNEME_MAR, ESNEME_SN = 0.5, 1.5
 EN_AZ_YUZ = 0.6  # pencerenin en az %60'ında yüz görünmeli
@@ -27,7 +33,25 @@ SECILI = [
     "ear_std", "perclos", "kirpma_dk", "kirpma_ort_sn", "kirpma_enuzun_sn", "goz_kapali_ort", "esneme_sn_orani", "cene_ort",
     "pitch_ort", "pitch_std", "yaw_std",
 ]  # fmt: skip
-KARAR_PENCERE = 3  # karar, art arda 3 pencerenin (2 dakika) ortalamasıyla verilir
+KARAR_PENCERE = 3  # karar, art arda 3 pencerenin (1 dakika) ortalamasıyla verilir
+KOLONLAR = [*SECILI, *[f"{o}_fark" for o in SECILI]]
+
+
+def kalibre(p: pd.DataFrame, normal: pd.Series | pd.DataFrame) -> pd.DataFrame:
+    """Ölçümler + kişinin normalinden fark. normal: tek kişi için satır, çok kişi için p ile aynı sırada tablo."""
+    x = p[SECILI].reset_index(drop=True)
+    return pd.concat([x, (x - np.asarray(normal[SECILI], dtype=float)).add_suffix("_fark")], axis=1)
+
+
+class Kirp(TransformerMixin, BaseEstimator):
+    """Eğitimde görülen %2-%98 aralığının dışını sınıra çeker: tek bir uzun esneme olasılığı %99'a fırlatamaz."""
+
+    def fit(self, X, y=None):
+        self.alt_, self.ust_ = np.percentile(np.asarray(X, float), [2, 98], axis=0)
+        return self
+
+    def transform(self, X):
+        return np.clip(np.asarray(X, float), self.alt_, self.ust_)
 
 
 def _surekli(maske: np.ndarray, dt: float) -> np.ndarray:

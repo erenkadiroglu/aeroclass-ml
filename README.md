@@ -4,7 +4,7 @@ BİL 415 Makine Öğrenmesi dersi projesinin "insanlar ne durumda?" bölümü. H
 
 | Bölüm | Soru | Veri (tamamı gerçek) | Yöntem |
 |---|---|---|---|
-| [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception |
+| [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception, ConvNeXt, EfficientNetV2 |
 | [`yorgunluk/`](yorgunluk) | Uyanık mı, uykulu mu? | UTA-RLDD | Yüz noktaları + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`dikkat/`](dikkat) | Odaklanmış mı, dikkati dağınık mı? | DAiSEE | Baş/göz hareketi + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`kisi_sayisi/`](kisi_sayisi) | Sensörler kaç kişi diyor? | SDU üniversite binası; etiket: kamera sayımı | Doğrusal/polinom/Ridge/Lasso/karar ağacı/RF/SVR |
@@ -61,9 +61,12 @@ python canli/calistir.py --kaynak 0
 
 Sonuçlar tarayıcıda kendiliğinden açılan panelde görünür (`http://127.0.0.1:8765`). Panel yalnızca bu bilgisayardan açılır ve internet istemez:
 
-- **Canlı:** görüntü, kişi başına durum, sınıf özeti, yüz ifadeleri ve ders boyunca değişim. "Yüzleri gizle" düğmesi yüzleri mozaikler.
+- **Canlı:** görüntü, kişi başına durum ve nedeni, sınıf özeti, yüz ifadeleri ve ders boyunca değişim. "Yüzleri gizle" düğmesi yüzleri mozaikler.
 - **Sensörden kişi sayısı:** test günlerinde kamera sayımı ile sensör tahmini.
 - **Modeller:** bütün modellerin sonuçları, `sonuclar/` klasöründen okunur.
+
+Program ilk bir dakikada kişinin normalini öğrenir; "uykulu" kararı ondan sonra verilir. Telefonla ilgilenme ve başını çevirme doğrudan görülür.
+Işık yetersizse panel bunu yazar ve uykululuk söylemez.
 
 Sade pencere için `--goster` eklenir. Panel yazı tipleri (Hanken Grotesk, Saira Condensed) SIL Open Font License ile dağıtılır.
 

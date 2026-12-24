@@ -3,6 +3,9 @@
 Test, UTA-RLDD'nin kendi katlarıyla yapılır (Kaggle kopyasında 4 kat, 48 kişi): her turda test edilen kişiler eğitimde hiç yoktur.
 İç döngüde GridSearchCV de kişileri ayırır (GroupKFold).
 
+Kişinin normali, veri setindeki üçüncü kaydının ("az dikkatli", durum 5) ilk 2 dakikasından alınır. Uyanık kaydın kendisinden alınsaydı
+aynı çekimin ışığı ve oturuşu cevabı ele verir, sonuç şişerdi. Canlıda normal, kişinin ilk 2 dakikasıdır.
+
     python yorgunluk/egit.py --olcum veri/rldd_olcum
 """
 
@@ -29,7 +32,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 
-from oznitelik import KARAR_PENCERE, SECILI, pencereler
+from oznitelik import ADLAR, KARAR_PENCERE, KOLONLAR, NORMAL_SN, Kirp, kalibre, pencereler
 
 KOK = Path(__file__).resolve().parents[1]
 CIKTI = KOK / "sonuclar" / "yorgunluk"
@@ -37,7 +40,7 @@ TOHUM = 42
 
 
 def o(m):
-    return make_pipeline(StandardScaler(), m)
+    return make_pipeline(Kirp(), StandardScaler(), m)
 
 
 def oylama() -> VotingClassifier:
@@ -49,7 +52,7 @@ def oylama() -> VotingClassifier:
     ], voting="soft")  # fmt: skip
 
 
-def iki_dakika(s: np.ndarray, d: pd.DataFrame) -> np.ndarray:
+def bir_dakika(s: np.ndarray, d: pd.DataFrame) -> np.ndarray:
     """Her videoda son 3 pencerenin ortalaması; yalnızca geçmişe bakar, canlıda da aynısı yapılır."""
     video = [d.kisi.astype(str), d.durum]
     return pd.Series(s, index=d.index).groupby(video).transform(lambda x: x.rolling(KARAR_PENCERE, min_periods=1).mean()).values
@@ -67,15 +70,18 @@ MODELLER = {
 }
 
 
-def yukle(klasor: Path) -> pd.DataFrame:
-    parca = []
+def yukle(klasor: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(pencereler, kişi başına normal)."""
+    parca, normal = [], {}
     for y in sorted(klasor.rglob("kat*_kisi*_durum*.csv.gz")):
         kat, kisi, durum = re.match(r"kat(\d+)_kisi(.+?)(?:p\d)?_durum(\d+)", y.name).groups()
-        p = pencereler(pd.read_csv(y))
-        parca.append(p.assign(kat=int(kat), kisi=kisi, durum=int(durum)))
+        d = pd.read_csv(y)
+        parca.append(pencereler(d).assign(kat=int(kat), kisi=kisi, durum=int(durum)))
+        if durum == "5" and kisi not in normal and len(n := pencereler(d[d.t < NORMAL_SN])):
+            normal[kisi] = n[ADLAR].mean()
     if not parca:
         raise SystemExit(f"Ölçüm dosyası yok: {klasor}")
-    return pd.concat(parca, ignore_index=True)
+    return pd.concat(parca, ignore_index=True), pd.DataFrame(normal).T
 
 
 def skor(m, X) -> np.ndarray:
@@ -87,11 +93,11 @@ def main() -> None:
     a.add_argument("--olcum", type=Path, required=True)
     a = a.parse_args()
     CIKTI.mkdir(parents=True, exist_ok=True)
-    t = yukle(a.olcum)
+    t, normal = yukle(a.olcum)
     print("Pencere:", len(t), "| kişi:", t.kisi.nunique(), "| kat:", sorted(t.kat.unique()), flush=True)
     print(t.groupby("durum").size().to_dict())
-    ikili = t[t.durum != 5].reset_index(drop=True)
-    X, y = ikili[SECILI], (ikili.durum == 10).astype(int)
+    ikili = t[(t.durum != 5) & t.kisi.isin(normal.index)].reset_index(drop=True)
+    X, y = kalibre(ikili, normal.loc[ikili.kisi]), (ikili.durum == 10).astype(int)
     tahmin, satir = ikili[["kat", "kisi", "durum", "bas"]].copy(), []
     for ad, (model, izgara) in MODELLER.items():
         p, s = np.zeros(len(ikili), int), np.zeros(len(ikili))
@@ -103,7 +109,7 @@ def main() -> None:
         # Video sonucu: pencerelerin çoğunluk oyu
         v = pd.DataFrame({"kisi": ikili.kisi, "durum": y, "p": p}).groupby(["kisi", "durum"]).p.mean().reset_index()
         katlar = [accuracy_score(y[ikili.kat == k], p[ikili.kat == k]) for k in sorted(ikili.kat.unique())]
-        satir.append({"Model": ad, "Kesinlik": precision_score(y, p, average="macro", zero_division=0), "Hassasiyet": recall_score(y, p, average="macro"), "Doğruluk": accuracy_score(y, p), "Katlar arası sapma": np.std(katlar), "F1 (macro)": f1_score(y, p, average="macro"), "ROC-AUC": roc_auc_score(y, s), "2 dk doğruluk": accuracy_score(y, iki_dakika(s, ikili) > (0.5 if s.min() >= 0 else 0)), "2 dk ROC-AUC": roc_auc_score(y, iki_dakika(s, ikili)), "Video doğruluğu": accuracy_score(v.durum, v.p > 0.5)})
+        satir.append({"Model": ad, "Kesinlik": precision_score(y, p, average="macro", zero_division=0), "Hassasiyet": recall_score(y, p, average="macro"), "Doğruluk": accuracy_score(y, p), "Katlar arası sapma": np.std(katlar), "F1 (macro)": f1_score(y, p, average="macro"), "ROC-AUC": roc_auc_score(y, s), "1 dk doğruluk": accuracy_score(y, bir_dakika(s, ikili) > (0.5 if s.min() >= 0 else 0)), "1 dk ROC-AUC": roc_auc_score(y, bir_dakika(s, ikili)), "Video doğruluğu": accuracy_score(v.durum, v.p > 0.5)})
         np.savetxt(CIKTI / f"hata_matrisi_{len(satir) - 1}.csv", confusion_matrix(y, p), fmt="%d", delimiter=",")
         print({k: round(v, 3) if isinstance(v, float) else v for k, v in satir[-1].items()}, flush=True)
     sonuc = pd.DataFrame(satir).round(3)
@@ -116,10 +122,10 @@ def main() -> None:
     def egit(ad: str):
         return GridSearchCV(*MODELLER[ad], scoring="f1_macro", cv=GroupKFold(5), n_jobs=-1).fit(X, y, groups=ikili.kisi).best_estimator_
 
-    joblib.dump({"ad": secilen, "model": egit(secilen), "oznitelikler": SECILI}, KOK / "modeller" / "yorgunluk.joblib")
+    joblib.dump({"ad": secilen, "model": egit(secilen), "oznitelikler": KOLONLAR}, KOK / "modeller" / "yorgunluk.joblib")
     pd.DataFrame({"secilen": [secilen]}).to_csv(CIKTI / "secilen.csv", index=False)
     print("Seçilen:", secilen)
-    pd.Series(egit("Random Forest").feature_importances_, SECILI).sort_values(ascending=False).round(4).to_csv(CIKTI / "oznitelik_onemi.csv", header=["onem"])
+    pd.Series(egit("Random Forest").feature_importances_, KOLONLAR).sort_values(ascending=False).round(4).to_csv(CIKTI / "oznitelik_onemi.csv", header=["onem"])
     b = PCA(2).fit_transform(StandardScaler().fit_transform(X))
     ikili.assign(pc1=b[:, 0], pc2=b[:, 1])[["kisi", "durum", "pc1", "pc2"]].round(3).to_csv(CIKTI / "pca.csv", index=False)
 

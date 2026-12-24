@@ -14,7 +14,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 from PIL import Image
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 
 from veri import KOK, liste
 
@@ -59,6 +59,9 @@ def main() -> None:
             satir.append({"Model": " + ".join(grup), "Doğrulama F1": f1_score(y["dogrulama"], o["dogrulama"], average="macro"), "Doğruluk": accuracy_score(y["test"], o["test"]), "F1 (macro)": f1_score(y["test"], o["test"], average="macro")})
     s = pd.DataFrame(satir).round(3).sort_values("Doğrulama F1", ascending=False)
     print(s.to_string(index=False))
+    secilen = s.Model.iloc[0].split(" + ")
+    o = np.mean([p[g]["test"] for g in secilen], axis=0).argmax(1)
+    np.savetxt(KOK / "sonuclar" / "duygu" / "hata_matrisi_birlesik.csv", confusion_matrix(y["test"], o), fmt="%d", delimiter=",")
     s.to_csv(KOK / "sonuclar" / "duygu" / "birlestirme.csv", index=False)
 
 

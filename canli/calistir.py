@@ -33,7 +33,7 @@ sys.path[:0] = [str(KOK / "yorgunluk"), str(KOK / "canli")]
 from hizala import hizala  # noqa: E402
 
 from duygu_modeli import SINIFLAR, Birlesik, varsayilan  # noqa: E402
-from oznitelik import ADLAR, PENCERE_SN, SECILI, pencere_oznitelik  # noqa: E402
+from oznitelik import ADLAR, KAYMA_SN, KOLONLAR, NORMAL_SN, PENCERE_SN, kalibre, pencere_oznitelik  # noqa: E402
 from panel import Panel  # noqa: E402
 from yuz import AGIZ, SAG_GOZ, SOL_GOZ, SUTUNLAR, YuzOlcer, model_yolu  # noqa: E402
 
@@ -47,12 +47,17 @@ def _dikkat_modulu():
 
 
 dikkat_oz = _dikkat_modulu()
-UYKULU_ESIK = 0.7  # 0,5'te uyanık kişilere de sık sık "uykulu" deniyor (yorgunluk/esik.py)
+UYKULU_ESIK = 0.65  # 0,5'te uyanık kişilere de sık sık "uykulu" deniyor (yorgunluk/esik.py)
 DURUMLAR = ["odaklanmış", "dikkati dağınık", "uykulu"]
 EN_KUCUK_YUZ = 48  # piksel; altında ifade ve göz ölçümü güvenilmez
-YORGUN_EN_AZ_SN = 45  # bu kadar yüz verisi birikmeden yorgunluk söylenmez
+OLCUM_HIZI = 15  # saniyede yüz ölçümü; eğitim videoları da bu hızda ölçüldü, kamera daha hızlıysa kareler atlanır
+NORMAL_EN_AZ = 3  # kişinin normali için en az bu kadar pencere (yaklaşık 1 dakika) gerekir
+BAS_ACISI = 25  # derece; ilgiyle izleyenler (DAiSEE) kendi normalinden bu kadar uzağa neredeyse hiç dönmüyor (dikkat/bas_acisi.py)
+TELEFON_GUVEN = 0.35  # YOLO'nun telefon güveni (canli/telefon_testi.py)
+KISI, TELEFON = 0, 67  # COCO sınıfları
+EN_AZ_PARLAKLIK, EN_AZ_NETLIK = 18, 5  # yüzün ortalama grisi; kontrast / kumlanma. Altında göz kırpmalar seçilemiyor (canli/isik_testi.py)
 YORGUN_EN_AZ_FPS = 8  # göz kırpma ~0,2 sn sürer; daha yavaş ölçümde kaçırılır
-UNUT_SN = 10
+UNUT_SN = 45  # kısa süre kaybolan kişinin normali silinmesin
 
 
 class Kamera:
@@ -102,21 +107,51 @@ class Kisi:
     son_duygu: float = -9.0
     duygu_isi: Future | None = None
     son_yorgun: float = -9.0
-    yorgun: float | None = None  # son 1 dakikada hesaplananların ortalaması: karar 2 dakikalık görüntüye dayanır
-    yorgunlar: deque = field(default_factory=lambda: deque(maxlen=13))  # 5 sn arayla
+    yorgun: float | None = None  # son 30 saniyede hesaplananların ortalaması: karar 1 dakikalık görüntüye dayanır
+    yorgunlar: deque = field(default_factory=lambda: deque(maxlen=7))  # 5 sn arayla
+    normal_pencere: list = field(default_factory=list)  # ilk 2 dakikanın pencereleri: kişinin normali
+    son_normal: float = -99.0
+    ilk: float | None = None  # yüzün ilk okunduğu an
+    yonler: list = field(default_factory=list)  # ilk 2 dakikanın baş yönleri
+    son_olcum: float = -9.0
+    bolge: np.ndarray | None = None  # yüzün arandığı kadraj
+    telefon: deque = field(default_factory=lambda: deque(maxlen=8))  # son 8 YOLO taramasında (4 sn) telefon var mı
+    isik: deque = field(default_factory=lambda: deque(maxlen=10))  # son 10 saniyede ışık yetti mi
+    son_isik: float = -9.0
     yuz_son: float = -9.0
     yuz_kutu: tuple[float, float, float, float] | None = None  # panelde yüzü bulanıklaştırmak için
     ham: deque = field(default_factory=deque)  # (t, dikkat ölçümü)
     dikkat: deque = field(default_factory=lambda: deque(maxlen=6))  # son 6 pencere (2 sn arayla) skoru
     son_dikkat: float = -9.0
 
-    def durum(self, esik: float) -> str | None:
-        """Uykulu > dağınık > odaklanmış. Yeterli ölçüm yoksa None."""
+    def los(self) -> bool:
+        return len(self.isik) >= 3 and float(np.mean(self.isik)) < 0.5
+
+    def bas_cevrik(self) -> bool:
+        """Son 5 saniyenin çoğunda başı, kendi alışılmış yönünden BAS_ACISI kadar uzakta mı?"""
+        if len(self.yonler) < 20 or not self.ham:
+            return False
+        yon = np.array([h[0] for t, h in self.ham if self.ham[-1][0] - t <= 5])
+        return len(yon) >= 15 and np.mean(np.abs(yon - np.median(self.yonler)) > BAS_ACISI) > 0.6  # NaN (yüz yok) sayılmaz
+
+    def durum(self, esik: float) -> tuple[str, str] | None:
+        """(durum, neden). Önce doğrudan görülen nedenler, sonra modeller. Yeterli ölçüm yoksa None."""
+        if len(self.telefon) >= 6 and np.mean(self.telefon) > 0.6:
+            return DURUMLAR[1], "telefon"
+        if self.bas_cevrik():
+            return DURUMLAR[1], "başka yöne bakıyor"
         if self.yorgun is not None and self.yorgun >= UYKULU_ESIK:
-            return DURUMLAR[2]
+            return DURUMLAR[2], "göz ve yüz ölçümleri"
         if len(self.dikkat) < 3:
             return None
-        return DURUMLAR[int(np.mean(self.dikkat) > esik)]
+        dagilmis = np.mean(self.dikkat) > esik
+        return DURUMLAR[int(dagilmis)], "hareket örüntüsü" if dagilmis else ""
+
+    def bekleme(self, t: float) -> str:
+        """Uykululuk kararı verilemiyorsa nedeni."""
+        if self.los():
+            return "ışık yetersiz"
+        return "" if self.yorgun is not None or self.ilk is None else f"normali öğreniliyor, {max(0, 60 - int(t - self.ilk))} sn"
 
 
 def bas_bolgesi(kare: np.ndarray, kutu: np.ndarray) -> tuple[np.ndarray, int, int]:
@@ -129,13 +164,46 @@ def bas_bolgesi(kare: np.ndarray, kutu: np.ndarray) -> tuple[np.ndarray, int, in
     return kare[c : int(min(Y, y1 + boy)), a : int(min(X, x2 + 0.1 * g))], a, c
 
 
+def ortusme(a: np.ndarray, b: np.ndarray) -> float:
+    """İki kutunun kesişimi / birleşimi."""
+    k = np.clip(np.minimum(a[2:], b[2:]) - np.maximum(a[:2], b[:2]), 0, None).prod()
+    return float(k / ((a[2:] - a[:2]).prod() + (b[2:] - b[:2]).prod() - k + 1e-6))
+
+
+def tekille(kutular: list[tuple[int, np.ndarray]]) -> list[tuple[int, np.ndarray]]:
+    """Aynı kişiye çizilen ikinci kutuyu atar."""
+    sonuc: list[tuple[int, np.ndarray]] = []
+    for no, k in sorted(kutular, key=lambda x: (x[0] < 0, x[0])):  # eski iz kalır
+        if all(ortusme(k, b) < 0.7 for _, b in sonuc):
+            sonuc.append((no, k))
+    return sonuc
+
+
+def elinde(telefon: np.ndarray, kisi: np.ndarray) -> bool:
+    """Telefonun ortası, yanlara %10 genişletilmiş kişi kutusunun içinde mi?"""
+    x, y, g = (telefon[0] + telefon[2]) / 2, (telefon[1] + telefon[3]) / 2, 0.1 * (kisi[2] - kisi[0])
+    return bool(kisi[0] - g < x < kisi[2] + g and kisi[1] < y < kisi[3])
+
+
+def oynadi(eski: np.ndarray, yeni: np.ndarray) -> bool:
+    """Kişi gerçekten yer değiştirdi mi, yoksa kutu mu titriyor?"""
+    return bool(np.abs(yeni - eski).max() > 0.15 * (eski[2] - eski[0]))
+
+
+def yuz_isigi(yuz: np.ndarray) -> tuple[float, float]:
+    """(parlaklık, netlik): ortalama gri ve kontrastın kumlanmaya oranı. Kum tahmini: Immerkær, 1996."""
+    g = cv2.cvtColor(yuz, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    kum = np.sqrt(np.pi / 2) / 6 * np.abs(cv2.filter2D(g, -1, np.float32([[1, -2, 1], [-2, 4, -2], [1, -2, 1]]))[1:-1, 1:-1]).mean()
+    return float(g.mean()), float(g.std() / (kum + 1e-6))
+
+
 class Analiz:
     def __init__(self, yolo: str, duygu: list[Path], en_cok_yuz: int, yolo_aralik: float = 0.5, bekle: bool = False) -> None:
         from ultralytics import YOLO
 
         self.yolo, self.duygu, self.en_cok = YOLO(yolo), Birlesik(duygu), en_cok_yuz
         y = joblib.load(KOK / "modeller" / "yorgunluk.joblib")
-        assert y["oznitelikler"] == SECILI, "yorgunluk modeli eski özniteliklerle eğitilmiş"
+        assert y["oznitelikler"] == KOLONLAR, "yorgunluk modeli eski özniteliklerle eğitilmiş"
         self.yorgun = y["model"]
         dk = joblib.load(KOK / "modeller" / "dikkat.joblib")
         assert dk["oznitelikler"] == dikkat_oz.ADLAR, "dikkat modeli eski özniteliklerle eğitilmiş"
@@ -157,7 +225,7 @@ class Analiz:
 
     def _yolo(self, kare: np.ndarray):
         b = time.perf_counter()
-        s = self.yolo.track(kare, classes=[0], conf=0.35, persist=True, verbose=False)[0].boxes.cpu()
+        s = self.yolo.track(kare, classes=[KISI, TELEFON], conf=TELEFON_GUVEN, persist=True, verbose=False)[0].boxes.cpu()
         self.olc_sure("kişi bulma", b)
         return s
 
@@ -175,22 +243,43 @@ class Analiz:
         if self.is_ is None or not (self.bekle or self.is_.done()):
             return
         s, self.is_ = self.is_.result(), None
-        self.sayi = len(s)
-        kutular = [] if s.id is None else zip(s.id.int().tolist(), s.xyxy.numpy(), strict=True)
-        for no, kutu in kutular:
-            if no in self.kisiler:
-                self.kisiler[no].kutu, self.kisiler[no].son = kutu, t
-            elif len(self.kisiler) < self.en_cok:
-                self.kisiler[no] = Kisi(YuzOlcer(self.model), kutu, t)
+        sinif, xy = s.cls.int().numpy(), s.xyxy.numpy()
+        telefonlar = xy[sinif == TELEFON]
+        izler = np.full(len(xy), -1) if s.id is None else s.id.int().numpy()
+        kisiler = tekille([(int(no), k) for no, k, c in zip(izler, xy, sinif, strict=True) if c == KISI])
+        self.sayi = len(kisiler)
+        for no, kutu in kisiler:
+            if no < 0:
+                continue
+            if no not in self.kisiler:
+                self._yeni_kisi(no, kutu, t, {n for n, _ in kisiler})
+            if (k := self.kisiler.get(no)) is not None:
+                k.kutu, k.son = kutu, t
+                k.telefon.append(any(elinde(tel, kutu) for tel in telefonlar))
         for no in [n for n, k in self.kisiler.items() if t - k.son > UNUT_SN]:
             self.kisiler.pop(no).olcer.kapat()
 
+    def _yeni_kisi(self, no: int, kutu: np.ndarray, t: float, gorunen: set[int]) -> None:
+        """Takip numarası değişen kişi yeni sayılmaz: az önce aynı yerde kaybolanın ölçümleri devralınır."""
+        eski = [(ortusme(k.kutu, kutu), n) for n, k in self.kisiler.items() if n not in gorunen]
+        if eski and max(eski)[0] > 0.3:
+            self.kisiler[no] = self.kisiler.pop(max(eski)[1])
+        elif sum(t - k.son <= self.taze for k in self.kisiler.values()) < self.en_cok:
+            self.kisiler[no] = Kisi(YuzOlcer(self.model), kutu, t)
+
     def yuz_isle(self, kare: np.ndarray, k: Kisi, t: float) -> None:
-        bolge, sol, ust = bas_bolgesi(kare, k.kutu)
+        if t - k.son_olcum < 0.9 / OLCUM_HIZI:
+            return
+        k.son_olcum = t
+        # Kadraj, kişi kutusu titredikçe oynamaz; oynarsa başı kıpırdamış gibi ölçülür.
+        if k.bolge is None or oynadi(k.bolge, k.kutu):
+            k.bolge = k.kutu.copy()
+        bolge, sol, ust = bas_bolgesi(kare, k.bolge)
         if min(bolge.shape[:2]) < 20:
             return
         o = 640 / max(bolge.shape[:2])  # eğitim videoları da 640 piksele getirilmişti
-        m, n = k.olcer.olc(cv2.resize(bolge, None, fx=o, fy=o), t)
+        kucuk = cv2.resize(bolge, None, fx=o, fy=o)
+        m, n = k.olcer.olc(kucuk, t)
         ham = k.olcer.ham
         if n is not None and m[9] / o < EN_KUCUK_YUZ:
             m, n, ham = [t, 0] + [np.nan] * 8, None, None
@@ -201,25 +290,34 @@ class Analiz:
         if n is None:
             return
         k.yuz_son = t
+        k.ilk = t if k.ilk is None else k.ilk
         (x1, y1), (x2, y2) = n.min(0) / o, n.max(0) / o
         k.yuz_kutu = (sol + x1, ust + y1, sol + x2, ust + y2)
+        if t - k.son_isik >= 1:
+            k.son_isik = t
+            (a, c), (b, d) = n.min(0).clip(0).astype(int), n.max(0).astype(int)
+            g, q = (kucuk, 1.0) if o < 1 else (bolge, o)  # büyütme kumu gizler; ölçüm modelin gördüğü en küçük hâlde yapılır
+            if min((yuz := g[int(c / q) : int(d / q), int(a / q) : int(b / q)]).shape[:2]) > 8:
+                parlak, net = yuz_isigi(yuz)
+                k.isik.append(parlak >= EN_AZ_PARLAKLIK and net >= EN_AZ_NETLIK)
         if k.duygu_isi and (self.bekle or k.duygu_isi.done()):
             k.duygu.append(k.duygu_isi.result())
             k.duygu_isi = None
-        if k.duygu_isi is None and t - k.son_duygu >= 0.25:
+        if k.duygu_isi is None and t - k.son_duygu >= 0.5:  # son 8 okuma: 4 saniyelik ortalama
             n = n / o
             yuz = hizala(bolge, n[list(SAG_GOZ)].mean(0), n[list(SOL_GOZ)].mean(0), n[list(AGIZ)].mean(0))
             k.duygu_isi = self.duygu_havuzu.submit(self._duygu, yuz)
             k.son_duygu = t
         if t - k.son_yorgun >= 5:
-            k.son_yorgun, y = t, self.yorgunluk(k)
-            k.yorgunlar.append(y) if y is not None else k.yorgunlar.clear()
-            k.yorgun = float(np.mean(k.yorgunlar)) if k.yorgunlar else None
+            k.son_yorgun = t
+            self.yorgunluk(k, t)
 
     def dikkat_isle(self, k: Kisi, ham: list[float] | None, t: float) -> None:
         if k.ham and t - k.ham[-1][0] < 0.9 / dikkat_oz.HIZ:  # eğitimdeki ölçüm hızı
             return
         k.ham.append((t, ham or [np.nan] * dikkat_oz.HAM))
+        if ham and len(k.yonler) < NORMAL_SN * dikkat_oz.HIZ:
+            k.yonler.append(ham[0])
         while t - k.ham[0][0] > dikkat_oz.PENCERE_SN:
             k.ham.popleft()
         if t - k.son_dikkat < 2 or t - k.ham[0][0] < 0.9 * dikkat_oz.PENCERE_SN:
@@ -233,13 +331,22 @@ class Analiz:
         m = self.dikkat
         k.dikkat.append(float(m.decision_function(x)[0] if hasattr(m, "decision_function") else m.predict_proba(x)[0, 1]))
 
-    def yorgunluk(self, k: Kisi) -> float | None:
+    def yorgunluk(self, k: Kisi, t: float) -> None:
         d = pd.DataFrame(k.olcum, columns=SUTUNLAR)
         sure = d.t.iloc[-1] - d.t.iloc[0]
-        if sure < YORGUN_EN_AZ_SN or len(d) / sure < YORGUN_EN_AZ_FPS:
-            return None
-        o = pencere_oznitelik(d)
-        return None if o is None else float(self.yorgun.predict_proba(pd.DataFrame([o], columns=ADLAR)[SECILI])[0, 1])
+        if sure < 0.9 * PENCERE_SN or len(d) / sure < YORGUN_EN_AZ_FPS or k.los() or (o := pencere_oznitelik(d)) is None:
+            k.yorgunlar.clear()
+            k.yorgun = None
+            return
+        p = pd.DataFrame([o], columns=ADLAR)
+        if len(k.normal_pencere) < NORMAL_SN // KAYMA_SN - 1 and t - k.son_normal >= KAYMA_SN:  # eğitimdeki gibi 15 sn arayla 7 pencere
+            k.normal_pencere.append(p.iloc[0])
+            k.son_normal = t
+        if len(k.normal_pencere) < NORMAL_EN_AZ:
+            return
+        normal = pd.DataFrame(k.normal_pencere).mean()
+        k.yorgunlar.append(float(self.yorgun.predict_proba(kalibre(p, normal))[0, 1]))
+        k.yorgun = float(np.mean(k.yorgunlar))
 
     def adim(self, kare: np.ndarray, t: float) -> None:
         self.kisi_bul(kare, t)
@@ -258,6 +365,11 @@ class Analiz:
         """Son 2 saniyede yüzü okunan kişiler."""
         return [k for k in self.kisiler.values() if t - k.yuz_son <= 2 and k.duygu]
 
+    def durumu(self, k: Kisi, t: float) -> tuple[str, str] | None:
+        """Kişinin şu anki durumu. Yüz okunamıyorsa yalnızca telefon söylenir: telefona bakanın başı eğiktir, yüzü çoğu zaman görünmez."""
+        d = k.durum(self.esik) if t - k.son <= self.taze else None
+        return d if d and (d[1] == "telefon" or t - k.yuz_son <= 2) else None
+
 
 def panel_bilgisi(a: Analiz, boyut: tuple[int, int], t: float, fps: float) -> dict:
     """Panelin bir karede gösterdiği her şey. Kutular 0-1 arasıdır; kişi numarası yalnızca ekrandaki izdir, kimlik değildir."""
@@ -268,7 +380,7 @@ def panel_bilgisi(a: Analiz, boyut: tuple[int, int], t: float, fps: float) -> di
             continue
         yuz = t - k.yuz_son <= 2 and bool(k.duygu)
         o = np.mean(k.duygu, axis=0) if yuz else None
-        durum = k.durum(a.esik) if yuz else None
+        durum, neden = a.durumu(k, t) or (None, "")
         kisiler.append({
             "no": no,
             "kutu": [round(float(v), 4) for v in k.kutu / [X, Y, X, Y]],
@@ -277,6 +389,8 @@ def panel_bilgisi(a: Analiz, boyut: tuple[int, int], t: float, fps: float) -> di
             "ifade": o.round(3).tolist() if yuz else None,
             "yorgun": round(k.yorgun, 3) if yuz and k.yorgun is not None else None,
             "durum": DURUMLAR.index(durum) if durum else None,
+            "neden": neden,
+            "bekleme": k.bekleme(t) if yuz else "",
         })
     return {"sayi": a.sayi, "kisiler": kisiler, "fps": round(fps, 1), "ms": {k: round(v, 1) for k, v in a.ms.items()}}
 
@@ -306,7 +420,7 @@ class Dakika:
             y = a.durum(t)
             ifade = np.mean([np.mean(k.duygu, axis=0) for k in y], axis=0) if y else None
             yorgun = [k.yorgun for k in y if k.yorgun is not None]
-            durum = [s for k in y if (s := k.durum(a.esik))]
+            durum = [s[0] for k in a.kisiler.values() if (s := a.durumu(k, t))]
             self.ornek.append((a.sayi, len(y), ifade, np.mean(yorgun) if yorgun else None, [durum.count(s) / len(durum) for s in DURUMLAR] if durum else None))
         if t - self.basla >= 60:
             self.yaz()
@@ -348,12 +462,13 @@ def ciz(kare: np.ndarray, a: Analiz, t: float, fps: float, font) -> np.ndarray:
             continue
         x1, y1, x2, y2 = k.kutu.astype(int)
         cv2.rectangle(kare, (x1, y1), (x2, y2), (200, 160, 60), 2)
+        durum = " · ".join(filter(None, a.durumu(k, t) or ("ölçülüyor",)))
         if t - k.yuz_son <= 2 and k.duygu:
             o = np.mean(k.duygu, axis=0)
             yorgun = "ölçülüyor" if k.yorgun is None else f"%{100 * k.yorgun:.0f}"
-            s += [(x1 + 4, y1 + 4, f"{SINIFLAR[int(o.argmax())]} %{100 * o.max():.0f}"), (x1 + 4, y1 + 32, f"yorgunluk: {yorgun}"), (x1 + 4, y1 + 60, f"durum: {k.durum(a.esik) or 'ölçülüyor'}")]
+            s += [(x1 + 4, y1 + 4, f"{SINIFLAR[int(o.argmax())]} %{100 * o.max():.0f}"), (x1 + 4, y1 + 32, f"yorgunluk: {yorgun}"), (x1 + 4, y1 + 60, f"durum: {durum}")]
         else:
-            s.append((x1 + 4, y1 + 4, "yüz okunamıyor"))
+            s.append((x1 + 4, y1 + 4, "yüz okunamıyor" if durum == "ölçülüyor" else f"durum: {durum}"))
     return yazi(kare, s, font)
 
 

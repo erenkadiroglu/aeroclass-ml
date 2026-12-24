@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "yorgunluk"))
-from oznitelik import pencereler  # noqa: E402
+from oznitelik import Kirp, SECILI, kalibre, pencereler  # noqa: E402
 
 
 def sinyal(sn=60, kirpma_araligi=6, kirpma_suresi=0.4, acik=0.30, fps=15):
@@ -23,7 +23,7 @@ def test_kirpma_sayisi_ve_suresi():
     o = pencereler(sinyal()).iloc[0]
     assert o.kirpma_dk == pytest.approx(10, abs=0.5)
     assert o.kirpma_ort_sn == pytest.approx(0.4, abs=0.05)
-    assert o.perclos == pytest.approx(4 / 60, abs=0.01)
+    assert o.perclos == pytest.approx(2 / 30, abs=0.01)
 
 
 def test_goz_yapisi_sonucu_degistirmez():
@@ -34,8 +34,8 @@ def test_goz_yapisi_sonucu_degistirmez():
 
 def test_esneme_ve_konusma_ayrilir():
     d = sinyal()
-    d.loc[(d.t >= 30) & (d.t < 33), "mar"] = 0.8
-    assert pencereler(d).iloc[0].esneme_sn_orani == pytest.approx(3 / 60, abs=0.01)
+    d.loc[(d.t >= 10) & (d.t < 13), "mar"] = 0.8
+    assert pencereler(d).iloc[0].esneme_sn_orani == pytest.approx(3 / 30, abs=0.01)
     d = sinyal()
     d.loc[(d.t % 1) < 0.3, "mar"] = 0.8  # kısa açılıp kapanan ağız: konuşma
     assert pencereler(d).iloc[0].esneme_sn_orani == 0
@@ -43,5 +43,17 @@ def test_esneme_ve_konusma_ayrilir():
 
 def test_yuz_gorunmuyorsa_pencere_atilir():
     d = sinyal()
-    d.loc[d.t < 40, "yuz"] = 0
+    d.loc[(d.t % 10) < 5, "yuz"] = 0  # her pencerenin yarısı yüzsüz
     assert pencereler(d).empty
+
+
+def test_kalibre_kisinin_kendi_normaline_gore_fark_verir():
+    p = pencereler(sinyal())
+    k = kalibre(p, p.iloc[0])
+    assert list(k.columns[: len(SECILI)]) == SECILI
+    assert np.allclose(k.filter(like="_fark").iloc[0], 0)
+
+
+def test_kirp_uc_degeri_egitim_araligina_ceker():
+    x = np.arange(101.0).reshape(-1, 1)
+    assert Kirp().fit(x).transform([[1e6]])[0, 0] == pytest.approx(98)

@@ -21,6 +21,7 @@ YAZI, IKINCIL, IZGARA = "#191919", "#666666", "#e6e6e6"
 TON = LinearSegmentedColormap.from_list("mavi", ["#ffffff", "#9cc6f5", "#257de0", "#0d3f7d"])
 DUYGULAR = ["şaşkın", "korkmuş", "iğrenmiş", "mutlu", "üzgün", "kızgın", "nötr"]
 OZNITELIK = {
+    "pitch_ort": "Baş eğimi", "esneme_sn_orani": "Esneme",
     "yaw_std": "Baş sağa-sola oynaması",
     "pitch_std": "Baş eğimi oynaması",
     "kirpma_enuzun_sn": "En uzun göz kapanması", "kirpma_ort_sn": "Ortalama kapanma süresi", "ear_std": "Göz açıklığı değişkenliği",
@@ -33,6 +34,11 @@ plt.rcParams.update({
     "axes.edgecolor": IZGARA, "axes.spines.top": False, "axes.spines.right": False, "axes.titlesize": 15, "axes.titleweight": "bold",
     "axes.titlelocation": "left", "axes.titlepad": 14, "figure.facecolor": "white", "savefig.dpi": 200, "savefig.bbox": "tight", "savefig.pad_inches": 0.25,
 })  # fmt: skip
+
+
+def ozellik(k: str) -> str:
+    ad = OZNITELIK[k.removesuffix("_fark")]
+    return ad + ": normalden farkı" if k.endswith("_fark") else ad
 
 
 def tr(x: float, n: int = 1) -> str:
@@ -136,7 +142,7 @@ def yorgunluk() -> None:
     i = m.index[m.Model == secilen][0]
     matris(b, "2_hata_matrisi", np.loadtxt(KOK / b / f"hata_matrisi_{i}.csv", delimiter=","), ["Uyanık", "Uykulu"], "Hangi durum karışıyor?")
     s = pd.read_csv(KOK / b / "oznitelik_onemi.csv", index_col=0).onem.head(8)
-    cubuk(b, "3_oznitelikler", [OZNITELIK[k] for k in s.index], (100 * s).tolist(), "Random Forest en çok neye bakıyor?", "Random Forest öznitelik önemi (%)", (OZNITELIK[s.index[0]], OZNITELIK[s.index[1]]), yazi=lambda v: "%" + tr(v))
+    cubuk(b, "3_oznitelikler", [ozellik(k) for k in s.index], (100 * s).tolist(), "Random Forest en çok neye bakıyor?", "Random Forest öznitelik önemi (%)", (ozellik(s.index[0]), ozellik(s.index[1])), yazi=lambda v: "%" + tr(v))
     p = pd.read_csv(KOK / b / "pca.csv")
     f, a = plt.subplots(figsize=(7.5, 5.6))
     p = p.sample(frac=1, random_state=0)
@@ -162,8 +168,14 @@ def duygu() -> None:
     if not (KOK / b / "derin.csv").exists():
         print("duygu: derin.csv yok, atlandı")
         return
-    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception"}
+    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception", "convnext": "ConvNeXt", "efficientnet": "EfficientNetV2"}
     g, d = pd.read_csv(KOK / b / "geleneksel.csv"), pd.read_csv(KOK / b / "derin.csv")
+    if (KOK / b / "birlestirme.csv").exists():
+        grup = pd.read_csv(KOK / b / "birlestirme.csv").sort_values("Doğrulama F1", ascending=False).iloc[:1]
+        if " + " in grup.Model.iloc[0]:
+            ad["birlesik"] = f"{grup.Model.iloc[0].count(' + ') + 1} ağın ortalaması"
+            d = pd.concat([d, grup.assign(Model="birlesik")])
+    d = d.reset_index(drop=True)
     secilen = d.loc[d["Doğrulama F1"].idxmax(), "Model"]  # seçim doğrulama kümesine göre, teste göre değil
     t = pd.concat([g[~g.Model.str.contains("öğrenmeyen")], d.assign(Model=d.Model.map(ad))])
     sans = 100 * g.loc[g.Model.str.contains("öğrenmeyen"), "Doğruluk"].iloc[0]
@@ -180,16 +192,16 @@ def dikkat() -> None:
     cubuk(b, "1_modeller", d.Model.tolist(), d["Test ROC-AUC"].tolist(), "Dikkati dağınık mı? Hiç görülmemiş 21 kişi", "ROC-AUC · mavi: doğrulama kümesine göre seçilen model", (secilen,), cizgi=(0.5, "Şans: 0,50"), sag=1.25)
     matris(b, "2_hata_matrisi", np.loadtxt(KOK / b / "hata_matrisi.csv", delimiter=","), ["Odaklanmış", "Dağınık"], "Hangi durum karışıyor?")
     e = pd.read_csv(KOK / "yorgunluk" / "canli_esik.csv")
-    e = e[e.Model == "11 ölçüm"]
+    e = e[e.Model == "Kişinin kendi normali"]
     f, a = plt.subplots(figsize=(8, 4.6))
     for s, r, ad in (("Yakalanan uykulu (RLDD)", MAVI, "Yakalanan uykulu"), ("Uykulu denen ilgili kişi (DAiSEE)", TURUNCU, "Yanlış alarm")):
         a.plot(e["Eşik"], 100 * e[s], color=r, lw=2, marker="o", ms=8)
         a.text(e["Eşik"].iloc[-1] + 0.008, 100 * e[s].iloc[-1], f"{ad} %{100 * e[s].iloc[-1]:.0f}", color=YAZI, va="center")
-    a.set(xticks=e["Eşik"], xlim=(0.48, 0.92), ylim=(0, 80), xlabel="Yorgunluk eşiği (canlıda 0,7)", ylabel="Kişi / pencere (%)")
+    a.set(xticks=e["Eşik"], xlim=(0.48, 0.92), ylim=(0, 80), xlabel="Yorgunluk eşiği (canlıda 0,65)", ylabel="Kişi / pencere (%)")
     a.xaxis.set_major_formatter(lambda v, _: f"{v:g}".replace(".", ","))
     a.grid(axis="y", color=IZGARA, lw=0.8)
     a.tick_params(length=0)
-    a.set_title("'Uykulu' eşiği neden 0,7?")
+    a.set_title("'Uykulu' eşiği neden 0,65?")
     kaydet(f, "yorgunluk", "7_canli_esik")
 
 

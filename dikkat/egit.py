@@ -110,8 +110,8 @@ def main() -> None:
     alt, ust = np.percentile(auc, [2.5, 97.5])
     print(f"Seçilen (doğrulamaya göre): {secilen} | test AUC %95 aralık {alt:.3f}-{ust:.3f}")
     pd.DataFrame([{"secilen": secilen, "auc_alt": round(alt, 3), "auc_ust": round(ust, 3)}]).to_csv(CIKTI / "secilen.csv", index=False)
-    # Canlı eşik: doğrulama kümesinde, ilgisi yüksek kliplerin en çok %10'u yanlışlıkla "dağınık" sayılsın.
-    canli = float(np.quantile(skor(m, v[ADLAR])[v.dusuk == 0], 0.9))
+    # Canlı eşik: doğrulama kümesinde, ilgisi yüksek kliplerin en çok %5'i yanlışlıkla "dağınık" sayılsın.
+    canli = float(np.quantile(skor(m, v[ADLAR])[v.dusuk == 0], 0.95))
     ozet = []
     for ad, sinir in (("dengeli", esik), ("canlı", canli)):
         p = st > sinir

@@ -1,18 +1,18 @@
-Ölçüm,Uykuyu ayırma (AUC),Ortamı ayırma (AUC)
-ear_ort,0.783,0.695
-ear_std,0.797,0.619
-ear_p10,0.779,0.696
-perclos,0.783,0.622
-kirpma_dk,0.7,0.593
-kirpma_ort_sn,0.792,0.602
-kirpma_enuzun_sn,0.815,0.632
-goz_kapali_ort,0.739,0.608
-mar_ort,0.58,0.737
-mar_std,0.583,0.755
-esneme_sn_orani,0.532,0.501
-cene_ort,0.541,0.579
-pitch_ort,0.578,0.642
-pitch_std,0.583,0.646
-yaw_std,0.506,0.593
-roll_std,0.58,0.753
-bas_hareketi,0.579,0.77
+Ölçüm,Uykuyu ayırma (AUC),Ortamı ayırma (AUC),Kullanılan
+ear_ort,0.758,0.646,False
+ear_std,0.77,0.577,True
+ear_p10,0.755,0.65,False
+perclos,0.758,0.604,True
+kirpma_dk,0.684,0.574,True
+kirpma_ort_sn,0.761,0.578,True
+kirpma_enuzun_sn,0.782,0.583,True
+goz_kapali_ort,0.732,0.611,True
+mar_ort,0.561,0.733,False
+mar_std,0.564,0.755,False
+esneme_sn_orani,0.517,0.501,True
+cene_ort,0.521,0.595,True
+pitch_ort,0.561,0.659,True
+pitch_std,0.564,0.65,True
+yaw_std,0.501,0.626,True
+roll_std,0.554,0.719,False
+bas_hareketi,0.575,0.735,False

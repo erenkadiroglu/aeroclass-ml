@@ -1,8 +1,32 @@
 Model,Doğrulama F1,Doğruluk,F1 (macro)
+vgg19 + convnext + efficientnet,0.814,0.875,0.803
+vgg19 + convnext + xception,0.803,0.877,0.808
+vgg19 + convnext,0.803,0.88,0.807
+vgg19 + convnext + cnn,0.803,0.881,0.81
+vgg19 + convnext + cnn + efficientnet,0.801,0.878,0.803
+vgg19 + convnext + xception + cnn,0.796,0.882,0.81
+vgg19 + convnext + xception + efficientnet,0.795,0.881,0.812
 vgg19 + xception + cnn,0.795,0.87,0.799
+vgg19 + convnext + xception + cnn + efficientnet,0.792,0.878,0.808
+convnext + xception + cnn,0.791,0.872,0.799
+convnext + xception,0.79,0.872,0.8
 vgg19,0.789,0.86,0.787
-vgg19 + xception,0.778,0.868,0.792
+convnext + xception + cnn + efficientnet,0.788,0.869,0.795
+vgg19 + efficientnet,0.786,0.86,0.788
+convnext,0.786,0.863,0.783
+convnext + xception + efficientnet,0.786,0.863,0.789
+convnext + efficientnet,0.785,0.863,0.78
+convnext + cnn,0.783,0.874,0.801
+vgg19 + xception + efficientnet,0.782,0.863,0.793
+vgg19 + xception + cnn + efficientnet,0.781,0.865,0.793
+vgg19 + cnn + efficientnet,0.78,0.858,0.792
+convnext + cnn + efficientnet,0.779,0.86,0.782
 vgg19 + cnn,0.778,0.863,0.793
+vgg19 + xception,0.778,0.868,0.792
+xception + cnn + efficientnet,0.765,0.848,0.776
+xception + efficientnet,0.754,0.847,0.774
 xception + cnn,0.753,0.852,0.774
+cnn + efficientnet,0.739,0.824,0.746
 xception,0.739,0.837,0.753
 cnn,0.71,0.795,0.706
+efficientnet,0.701,0.784,0.701

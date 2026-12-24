@@ -1,13 +1,13 @@
 Model,Eşik,Yakalanan uykulu (RLDD),Yanlış alarm (RLDD uyanık),Uykulu denen ilgili kişi (DAiSEE)
-17 ölçüm,0.5,0.707,0.219,0.391
-17 ölçüm,0.6,0.63,0.14,0.328
-17 ölçüm,0.65,0.596,0.112,0.281
-17 ölçüm,0.7,0.554,0.095,0.203
-17 ölçüm,0.75,0.496,0.079,0.141
-17 ölçüm,0.8,0.434,0.069,0.094
-11 ölçüm,0.5,0.701,0.17,0.25
-11 ölçüm,0.6,0.601,0.143,0.141
-11 ölçüm,0.65,0.555,0.13,0.062
-11 ölçüm,0.7,0.511,0.118,0.062
-11 ölçüm,0.75,0.463,0.101,0.062
-11 ölçüm,0.8,0.394,0.079,0.047
+Herkese ortak normal,0.5,0.68,0.217,0.235
+Herkese ortak normal,0.55,0.621,0.167,0.184
+Herkese ortak normal,0.6,0.553,0.131,0.133
+Herkese ortak normal,0.65,0.506,0.108,0.082
+Herkese ortak normal,0.7,0.456,0.094,0.051
+Herkese ortak normal,0.8,0.313,0.049,0.031
+Kişinin kendi normali,0.5,0.69,0.19,0.265
+Kişinin kendi normali,0.55,0.643,0.145,0.173
+Kişinin kendi normali,0.6,0.601,0.102,0.082
+Kişinin kendi normali,0.65,0.559,0.066,0.061
+Kişinin kendi normali,0.7,0.515,0.042,0.031
+Kişinin kendi normali,0.8,0.387,0.012,0.01
