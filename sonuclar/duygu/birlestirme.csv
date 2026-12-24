@@ -1,8 +1,11 @@
 Model,Adım,Doğrulama F1,Doğruluk,F1 (macro)
-vgg19,1,0.789,0.86,0.787
-vgg19 + convnext,2,0.803,0.88,0.807
-vgg19 + convnext + efficientnet,3,0.814,0.875,0.803
+clip_vit,1,0.843,0.903,0.845
+clip_vit + efficientnet,2,0.848,0.898,0.84
+vgg19,,0.789,0.86,0.787
 convnext,,0.786,0.863,0.783
+swin,,0.752,0.844,0.756
 xception,,0.739,0.837,0.753
+convnext_base,,0.722,0.81,0.721
 cnn,,0.71,0.795,0.706
 efficientnet,,0.701,0.784,0.701
+resnet50,,0.631,0.728,0.625

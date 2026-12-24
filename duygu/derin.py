@@ -1,4 +1,4 @@
-"""Sıfırdan CNN ve transfer öğrenme (6. ve 7. hafta): VGG19, ResNet50, Xception; ek olarak ConvNeXt, EfficientNetV2, Swin ve CLIP ViT.
+"""Sıfırdan CNN ve transfer öğrenme (6. ve 7. hafta): VGG19, ResNet50, Xception; ek olarak ConvNeXt, EfficientNetV2, Swin ve CLIP ViT (B/16, L/14).
 GPU gerektirir (Kaggle).
 
     python duygu/derin.py --modeller cnn vgg19 resnet50 xception --cikti /kaggle/working/duygu
@@ -43,6 +43,7 @@ AGLAR = {  # ad: (timm adı, girdi boyutu, batch[, ince ayar hızı, katman azal
     "convnext_base": ("convnext_base.fb_in22k_ft_in1k", 224, 48, 1e-4, 0.8),
     "swin": ("swin_base_patch4_window7_224.ms_in22k_ft_in1k", 224, 48, 1e-4, 0.8),
     "clip_vit": ("vit_base_patch16_clip_224.openai", 224, 48, 3e-5, 0.7),
+    "clip_vit_l": ("vit_large_patch14_clip_224.openai", 224, 32, 2e-5, 0.8),
 }
 
 
