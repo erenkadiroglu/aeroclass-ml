@@ -379,6 +379,23 @@ Yüzler aynı anda ölçülür: 4 çekirdekli işlemcide 8 yüz için kare baş�
 1080p ile). Kişi sayımı tüm sınıfta, duygu ve yorgunluk yalnızca ön sıralarda çalışır. `kapsama` sütunu bunu açıkça gösterir.
 Sunum için kamera ilk sıralara yakın konmalıdır.
 
+### Sistem doğrulaması
+
+Model tabloları, modellerin hiç görmediği kişilerde genelleme başarısını ölçer. Bu sayılar veri setlerinin kendi tavanıyla sınırlıdır:
+RAF-DB'de yayımlanmış en iyi sonuçlar %92–93, RLDD'de insanlar bile üç sınıfta %60'ın altında. %95 bildiren çalışmalar çoğunlukla aynı
+kişiyi hem eğitimde hem testte kullanır (bizde bu hata %88 yorgunluk doğruluğu verirdi, bkz. B). Bu yüzden ikinci bir soru ayrıca ölçülür:
+**panel, kişinin kendi kaydında, yönergeyle yapılan olayları yakalıyor mu?**
+
+- `canli/sistem_testi.py kaydet`: yaklaşık 11 dakikalık kayıt. Ekranda sırayla yönerge çıkar, olay başında ve sonunda bip sesi duyulur.
+  İlk 2 dakika normal oturuştur (kişinin normali öğrenilir). Sonra sabit tohumla karıştırılmış 21 olay ve en sonda 1 dakikalık uykulu davranış:
+  göz kapama (4 sn ×5), telefona bakma (12 sn ×3), başı sağa/sola çevirme (10 sn ×4), gülümseme ve şaşırma (6 sn ×3'er), kadrajdan çıkma (10 sn ×2).
+  Her olayın başlangıç ve bitiş anı yönerge ekrana geldiği anda yazılır; sonradan elle etiket yoktur.
+- `canli/sistem_testi.py degerlendir`: kayıt, canlı programın aynı `Analiz` sınıfından, kayıttaki zamanlarla geçirilir.
+  Olay, kararın dayandığı süre kadar gecikme payıyla aranır (telefon ve baş yönü 4 sn, ifade 3 sn, uykululuk 30 sn).
+  Olaylar arasındaki normal oturuşta yanlış alarm oranları ve kişi sayısının doğruluğu da hesaplanır.
+- Kayıtlar yalnızca test içindir, hiçbir modelin eğitimine girmez; videolar `veri/` altında kalır ve depoya konmaz. Sonuçlar
+  `sonuclar/canli/sistem_testi*.csv`. Her ekip üyesinin kaydı ayrı değerlendirilir, sonuçlar birleştirilir.
+
 ---
 
 ## 7. Takvim
@@ -415,6 +432,8 @@ aeroclass-ml/
 ## 8. Etik ve sorumluluk
 
 - Yüz görüntüsü **diske yazılmaz**, kimlik tanınmaz, kişi bazlı sonuç gösterilmez; yalnızca sınıf ortalaması saklanır.
+- Tek istisna sistem doğrulamasıdır: kişi kendi kaydını kendisi başlatır, video yalnızca o bilgisayarda (`veri/`, depo dışında) kalır,
+  değerlendirmeden sonra silinebilir; saklanan sonuç yalnızca sayıdır.
 - Kamera karşısındaki herkesten yazılı açık rıza alınır (KVKK).
 - AB Yapay Zekâ Yasası, md. 5(1)(f), eğitim kurumlarında duygu çıkarımını tıbbi ve güvenlik istisnaları dışında yasaklar. Proje AB'de değil ve ders
   çalışmasıdır, ancak bu sınır sunumda açıkça söylenmelidir.
