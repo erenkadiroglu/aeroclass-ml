@@ -251,11 +251,18 @@ def degerlendir(videolar: list[Path], yolo: str, duygu: list[Path] | None = None
     olay, yanlis = [], []
     for v in videolar:
         s = json.loads(v.with_suffix(".json").read_text(encoding="utf-8"))
+        if not s["olaylar"]:
+            print(f"{v.name}: kayıt ilk hareketten önce durdurulmuş (0 olay), atlandı.")
+            continue
+        if not s["tamamlandi"]:
+            print(f"{v.name}: kayıt yarıda kesilmiş, yalnız tamamlanan {len(s['olaylar'])} olay puanlanır.")
         karar, goz = isle(v, yolo, duygu)
         karar.to_csv(v.with_name(v.stem + "_kararlar.csv"), index=False)
         o, y = puanla(karar, goz, s)
         olay.append(o.assign(kayit=v.stem))
         yanlis.append({"kayit": v.stem, **y})
+    if not olay:
+        raise SystemExit("Puanlanacak olay yok. Kaydı yeniden al ve sonuna kadar bekle: 'q' yalnız kaydı iptal etmek için.")
     o = pd.concat(olay, ignore_index=True)
     ozet = o.groupby("tur", sort=False).agg(olay=("yakalandi", "size"), yakalanan=("yakalandi", "sum"), gecikme=("gecikme_sn", "median")).reset_index()
     ozet.insert(1, "beklenen", ozet.tur.map(lambda t: OLCUT[t][0]))
