@@ -6,6 +6,9 @@ Seçim açgözlü ileri seçimdir (Caruana vd., 2004): doğrulamada en iyi tek a
 artıran ağ eklenir; artış 0,002'nin altına düşünce durulur. Bütün birleşimleri denemek (9 ağda 511) doğrulama kümesine aşırı uyar.
 Test kümesinde en iyi tek ağa göre fark, fotoğraflar yeniden örneklenerek %95 güven aralığıyla verilir.
 
+--kdef: doğrulamaya KDEF'in 10 kişisi eklenir (poz verilmiş yüzler, duygu/kdef.py); KDEF'in 20 test kişisindeki doğruluk da yazılır.
+    python duygu/birlestir.py --kdef --modeller clip_vit_l clip_vit clip_vit_l_kdef clip_vit_kdef --onceki clip_vit_l
+
 modeller/duygu_<ad>.onnx dosyalarını kullanır; olasılıklar veri/duygu_olasilik/ altında saklanır.
 """
 
@@ -56,14 +59,25 @@ def main() -> None:
     a = argparse.ArgumentParser()
     a.add_argument("--modeller", nargs="+", required=True)
     a.add_argument("--onceki", nargs="+", help="karşılaştırılacak eski model ya da grup (verilmezse en iyi tek ağ)")
+    a.add_argument("--kdef", action="store_true", help="doğrulamaya KDEF'in 10 kişisini ekle, KDEF testini de yaz")
     a = a.parse_args()
     d = liste()
     y = {k: d[d.kume == k].sinif.values for k in ("dogrulama", "test")}
     p = {ad: olasilik(ad, d) for ad in a.modeller}
+    if a.kdef:
+        from kdef import liste as kdef_liste
+        from kdef_test import olasilik as kdef_olasilik
+
+        k = kdef_liste()
+        kv, kt = (k[k.kume == x].reset_index(drop=True) for x in ("dogrulama", "test"))
+        y["dogrulama"], y["test_kdef"] = np.r_[y["dogrulama"], kv.sinif.values], kt.sinif.values
+        for ad in a.modeller:
+            p[ad] = {"dogrulama": np.r_[p[ad]["dogrulama"], kdef_olasilik(ad, kv, "dogrulama")], "test": p[ad]["test"], "test_kdef": kdef_olasilik(ad, kt, "test")}
 
     def puan(grup: list[str]) -> dict:
         o = {k: np.mean([p[g][k] for g in grup], axis=0).argmax(1) for k in y}
-        return {"Model": " + ".join(grup), "Doğrulama F1": f1_score(y["dogrulama"], o["dogrulama"], average="macro"), "Doğruluk": accuracy_score(y["test"], o["test"]), "F1 (macro)": f1_score(y["test"], o["test"], average="macro"), "_o": o["test"]}
+        kdef = {"KDEF doğruluk": accuracy_score(y["test_kdef"], o["test_kdef"])} if "test_kdef" in y else {}
+        return {"Model": " + ".join(grup), "Doğrulama F1": f1_score(y["dogrulama"], o["dogrulama"], average="macro"), "Doğruluk": accuracy_score(y["test"], o["test"]), "F1 (macro)": f1_score(y["test"], o["test"], average="macro"), **kdef, "_o": o["test"]}
 
     tekler = sorted((puan([m]) for m in a.modeller), key=lambda r: -r["Doğrulama F1"])
     grup, yol = [tekler[0]["Model"]], [tekler[0]]

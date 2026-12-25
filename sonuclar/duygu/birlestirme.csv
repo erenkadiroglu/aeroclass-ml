@@ -1,13 +1,6 @@
-Model,Adım,Doğrulama F1,Doğruluk,F1 (macro)
-clip_vit_l,1,0.871,0.925,0.886
-clip_vit,,0.843,0.903,0.845
-siglip_l,,0.822,0.895,0.831
-vgg19,,0.789,0.86,0.787
-convnext,,0.786,0.863,0.783
-dfn_vit_l,,0.777,0.843,0.76
-swin,,0.752,0.844,0.756
-xception,,0.739,0.837,0.753
-convnext_base,,0.722,0.81,0.721
-cnn,,0.71,0.795,0.706
-efficientnet,,0.701,0.784,0.701
-resnet50,,0.631,0.728,0.625
+Model,Adım,Doğrulama F1,Doğruluk,F1 (macro),KDEF doğruluk
+clip_vit_l_kdef,1,0.894,0.928,0.884,0.919
+clip_vit_l_kdef + clip_vit_kdef,2,0.898,0.928,0.883,0.924
+clip_vit_kdef,,0.875,0.9,0.841,0.908
+clip_vit_l,,0.813,0.925,0.886,0.723
+clip_vit,,0.784,0.903,0.845,0.719

@@ -118,6 +118,7 @@ yeni örnek uydurulmaz.
 | Kullanım | Veri seti | İçerik | Kaynak ve lisans |
 |---|---|---|---|
 | A, ana | **RAF-DB** | 15.339 gerçek yüz fotoğrafı, 7 ifade; 12.271 eğitim, 3.068 test | Kaggle `shuvoalok/raf-db-dataset` (40 MB), lisans "Other" |
+| A, ek eğitim ve dış test | **KDEF** | 70 kişinin stüdyoda poz verdiği 7 ifade, 2 oturum, 3 açı; 2.938 fotoğraf. Kişiye göre 40 / 10 / 20 | Kaggle `chenrich/kdef-database` (130 MB); asıl sahibi (Karolinska) akademik kullanım ister |
 | A, ikinci sınav | **FER2013** | 48×48 gri yüzler, aynı 7 ifade | Kaggle `msambare/fer2013` (63 MB), DbCL |
 | B, ana | **UTA-RLDD** | Kişi başı uyanık / az dikkatli / uykulu video. Aslı 60 kişi ve 5 kat; **Kaggle kopyasında 48 kişi, 145 video, 4 kat var** (5. kat yüklenmemiş) | Kaggle `rishab260/uta-reallife-drowsiness-dataset` (96 GB), CC0 |
 | B, yedek | YawDD | Esneme videoları | Kaggle `enider/yawdd-dataset` (5,5 GB), MIT |
@@ -187,9 +188,12 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 | CLIP ViT-B/16 | 0,850 | 0,841 | 0,903 | 0,845 |
 | DFN CLIP ViT-L/14 | 0,752 | 0,769 | 0,843 | 0,760 |
 | SigLIP 2 ViT-L/16 | 0,831 | 0,832 | 0,895 | 0,831 |
-| **CLIP ViT-L/14 (seçilen)** | **0,894** | **0,879** | **0,925** | **0,886** |
+| CLIP ViT-L/14 | 0,894 | 0,879 | 0,925 | 0,886 |
+| CLIP ViT-B/16 + KDEF | 0,847 | 0,836 | 0,900 | 0,841 |
+| CLIP ViT-L/14 + KDEF | 0,888 | 0,882 | 0,928 | 0,884 |
+| **L/14 + B/16 ortalaması, ikisi de + KDEF (seçilen)** | **0,888** | **0,878** | **0,928** | **0,883** |
 
-**Seçim.** Doğrulama F1'i en yüksek tek ağ CLIP ViT-L/14'tür (0,871; ikinci CLIP ViT-B/16, 0,843). Ağ grupları açgözlü ileri seçimle
+**İlk seçim (yalnız RAF-DB).** Doğrulama F1'i en yüksek tek ağ CLIP ViT-L/14'tür (0,871; ikinci CLIP ViT-B/16, 0,843). Ağ grupları açgözlü ileri seçimle
 denendi (`duygu/birlestir.py`): en iyi ağdan başlanır, doğrulama F1'ini en az 0,002 artıran ağ eklenir. CLIP ViT-L'e hiçbir ağ eklenmeyince
 canlıda tek ağ olarak kullanılır. Önceki seçim olan VGG19 + ConvNeXt + EfficientNet ortalamasına göre test doğruluğu **0,875 → 0,925**
 (+5,0 puan; fotoğraflar 2.000 kez yeniden örneklenerek %95 aralık +3,8 / +6,1), macro-F1 0,803 → 0,886. En zor iki sınıf korkmuş
@@ -209,9 +213,37 @@ belirleyici değil; yüz ifadesine en uygun özellikleri OpenAI CLIP'in ön eği
 iyimser olur. Açgözlü seçim bu yüzden kullanılıyor. ResNet50 20 turun sonunda hâlâ öğreniyordu (eğitim kaybı 1,19); 40 tur ve öğrenme
 hızı 3e-4 ile test doğruluğu **0,823**'e çıktı, yani düşük sonuç modelden değil eğitim süresinden kaynaklanıyordu.
 
-**Hız.** CLIP ViT-L 303 milyon parametrelidir (ONNX 1,2 GB). 4 çekirdekli bir işlemcide yüz başına yaklaşık 1,4 saniye sürer (yüz ve
-aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade ayrı bir iş parçacığında okunur, görüntü akışını yavaşlatmaz; panelin
-"ifade" süresi gerçek hızı gösterir. Ekran kartı yoksa `--duygu modeller/duygu_clip_vit.onnx` ile CLIP ViT-B kullanılır (test 0,903).
+**Poz verilmiş yüzler: KDEF dış testi.** Canlı denemede bazı ifadeler hiç görünmüyordu. Bunu kayıt almadan ölçmek için KDEF kullanıldı
+(Lundqvist ve ark., 1998): 70 kişinin stüdyoda kameraya bakarak yaptığı 7 ifade, iki oturum, üç açı; 2.938 fotoğraf. Fotoğraflar canlı
+programın yüz hattından geçirildi (MediaPipe noktaları ve hizalama; 4'ünde yüz bulunamadı). Kişiye göre bölündü: 40 eğitim, 10 doğrulama,
+20 test kişisi (`duygu/kdef.py`). Kaggle kopyasında dosya adları kişiyi söylemiyor; aynı kişinin iki oturumu yüz tanıma vektörleriyle
+(FaceNet) eşleştirildi, 140 grubun hepsinin tek bir karşılıklı eşi vardı ve 70 çift gözle doğrulandı.
+
+RAF-DB ile eğitilen CLIP ViT-L, 20 test kişisinde (837 fotoğraf) sınıf başına:
+
+| Model | Doğruluk | şaşkın | korkmuş | iğrenmiş | mutlu | üzgün | kızgın | nötr |
+|---|---|---|---|---|---|---|---|---|
+| VGG19 (RAF-DB) | 0,644 | 0,98 | 0,09 | 0,71 | 0,99 | 0,79 | 0,13 | 0,83 |
+| CLIP ViT-L/14 (RAF-DB) | 0,723 | 0,99 | **0,13** | 0,81 | 1,00 | 0,95 | **0,25** | 0,93 |
+| CLIP ViT-L/14 + KDEF | 0,919 | 0,98 | 0,75 | 0,92 | 1,00 | 0,96 | 0,88 | 0,94 |
+| **L/14 + B/16 ortalaması (seçilen)** | **0,924** | 0,98 | 0,77 | 0,93 | 1,00 | 0,94 | 0,88 | 0,96 |
+
+Korkmuşların %63'ü şaşkın, kızgınların %52'si iğrenmiş okunuyordu. Neden: RAF-DB'deki kızgın yüzlerin çoğu bağıran, ağzı açık yüzlerdir;
+ağzı kapalı, kaşları çatık bir kızgınlığı model hiç görmemişti. Hizalama sebep değil: üç hizalama yöntemi (iki nokta, üç nokta en küçük
+kareler, yalnız gözler) aynı sonucu verdi.
+
+Düzeltme: CLIP ViT-L ve ViT-B, RAF-DB ile KDEF'in 40 eğitim kişisi birlikte eğitildi (`derin.py --kdef`); en iyi tur, RAF-DB ve KDEF
+doğrulamasının birlikte macro-F1'ine göre seçildi. Tablodaki "Doğrulama F1" bu iki ağ için birleşik doğrulamadır. Açgözlü seçim aynı
+birleşik doğrulamayla tekrarlandı (`birlestir.py --kdef`): L/14'e B/16 eklenince doğrulama F1'i 0,894 → 0,898 arttı (eşik 0,002), grup seçildi.
+Sonuç: KDEF test kişilerinde **0,723 → 0,924** (+20,1 puan; kişiler 2.000 kez yeniden örneklenerek %95 aralık +17,4 / +22,8), korkmuş
+%13 → %77, kızgın %25 → %88. RAF-DB testi düşmedi: 0,925 → 0,928 (%95 aralık −0,5 / +1,0 puan). RAF-DB'de korkmuş %77'den %72'ye indi
+(74 fotoğraf), kızgın %86'dan %90'a çıktı. KDEF'te hâlâ en zor sınıf korkmuş: %19'u şaşkın okunuyor; iki ifade de kaşları kaldırıp
+gözleri açar, fark ağız ve alındadır.
+
+**Hız.** CLIP ViT-L 303 milyon parametrelidir (ONNX 1,2 GB), ViT-B 86 milyon (0,34 GB). 4 çekirdekli bir işlemcide ViT-L yüz başına
+yaklaşık 1,4 saniye sürer (yüz ve aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade ayrı bir iş parçacığında okunur,
+görüntü akışını yavaşlatmaz; panelin "ifade" süresi gerçek hızı gösterir. Ekran kartı yoksa `--duygu modeller/duygu_clip_vit_kdef.onnx`
+ile yalnız ViT-B kullanılır (RAF-DB 0,900, KDEF 0,908).
 
 **Dış sınav, FER2013** (7.178 fotoğraf; 48×48, gri; en sık sınıf 0,247):
 
@@ -222,13 +254,14 @@ aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade a
 | Xception | 0,837 | 0,488 | 0,403 |
 | VGG19 | 0,859 | 0,499 | 0,422 |
 | CLIP ViT-B/16 | 0,903 | 0,600 | 0,506 |
-| **CLIP ViT-L/14 (seçilen)** | **0,925** | **0,634** | **0,546** |
+| CLIP ViT-L/14 | 0,925 | 0,634 | 0,546 |
 
 Başarı farklı koşullarda belirgin düşüyor; canlı kamerada RAF-DB'deki doğruluk beklenmemelidir. Ama CLIP'in farkı yabancı fotoğraflarda
 büyüyor: RAF-DB'de VGG19'dan 6,6 puan iyi, FER2013'te 13,5 puan. Canlı kamera da eğitim verisinden farklı olduğu için seçimin asıl kazancı
 budur. FER2013'te en çok korkmuş (%14) ve kızgın (%43) zorlanıyor; korkmuşların çoğu üzgün sanılıyor. FER2013 seçim için kullanılmadı.
+KDEF ile eğitilen ağlar FER2013'te ölçülmedi.
 
-**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,925 ve 0,886.
+**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,928 ve 0,883; poz verilmiş yüzlerde (KDEF) 0,924 ve 0,923.
 
 ### B. Yorgunluk
 

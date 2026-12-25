@@ -168,7 +168,7 @@ def duygu() -> None:
     if not (KOK / b / "derin.csv").exists():
         print("duygu: derin.csv yok, atlandı")
         return
-    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception", "convnext": "ConvNeXt", "efficientnet": "EfficientNetV2", "convnext_base": "ConvNeXt-Base", "swin": "Swin-B", "clip_vit": "CLIP ViT-B/16", "clip_vit_l": "CLIP ViT-L/14", "siglip_l": "SigLIP 2 ViT-L/16", "dfn_vit_l": "DFN CLIP ViT-L/14"}
+    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception", "convnext": "ConvNeXt", "efficientnet": "EfficientNetV2", "convnext_base": "ConvNeXt-Base", "swin": "Swin-B", "clip_vit": "CLIP ViT-B/16", "clip_vit_l": "CLIP ViT-L/14", "siglip_l": "SigLIP 2 ViT-L/16", "dfn_vit_l": "DFN CLIP ViT-L/14", "clip_vit_kdef": "CLIP ViT-B/16 + KDEF", "clip_vit_l_kdef": "CLIP ViT-L/14 + KDEF"}
     g, d = pd.read_csv(KOK / b / "geleneksel.csv"), pd.read_csv(KOK / b / "derin.csv")
     if (KOK / b / "birlestirme.csv").exists():
         grup = pd.read_csv(KOK / b / "birlestirme.csv").sort_values("Doğrulama F1", ascending=False).iloc[:1]
@@ -182,6 +182,24 @@ def duygu() -> None:
     cubuk(b, "1_modeller", t.Model.tolist(), (100 * t["Doğruluk"]).tolist(), "Yüz ifadesi: RAF-DB testinde 3.068 fotoğraf", "Doğruluk (%)", (ad[secilen],), cizgi=(sans, f"Hep 'mutlu' diyen: %{tr(sans)}"), yazi=lambda v: "%" + tr(v))
     cubuk(b, "2_modeller_f1", t.Model.tolist(), t["F1 (macro)"].tolist(), "Yüz ifadesi: her sınıfa eşit ağırlık", "Macro-F1", (ad[secilen],))
     matris(b, "3_hata_matrisi", np.loadtxt(KOK / b / f"hata_matrisi_{secilen}.csv", delimiter=","), DUYGULAR, ad[secilen])
+    if (KOK / b / "kdef.csv").exists():  # poz verilmiş yüzler: RAF-DB ile eğitilen ağ ve KDEF eklenen seçim, sınıf sınıf
+        k = pd.read_csv(KOK / b / "kdef.csv").set_index("Model")
+        eski, yeni = k.loc["clip_vit_l"], k.loc[k.index[k.index.str.contains(r"\+")][0]] if k.index.str.contains(r"\+").any() else k.iloc[-1]
+        f, a = plt.subplots(figsize=(9, 5.2))
+        y = np.arange(len(DUYGULAR))[::-1]
+        a.barh(y + 0.19, 100 * eski[DUYGULAR], 0.36, color=SOLUK, label=f"Yalnız RAF-DB (%{tr(100 * eski['Doğruluk'])})")
+        a.barh(y - 0.19, 100 * yeni[DUYGULAR], 0.36, color=MAVI, label=f"RAF-DB + KDEF (%{tr(100 * yeni['Doğruluk'])})")
+        for i, d in enumerate(DUYGULAR):
+            a.text(100 * eski[d] + 1, y[i] + 0.19, "%" + tr(100 * eski[d], 0), va="center", fontsize=10, color=IKINCIL)
+            a.text(100 * yeni[d] + 1, y[i] - 0.19, "%" + tr(100 * yeni[d], 0), va="center", fontsize=10, weight="bold")
+        a.set(yticks=y, yticklabels=[d[0].replace("i", "İ").upper() + d[1:] for d in DUYGULAR], xlim=(0, 112), xlabel="Doğru okunan (%)")
+        a.set_title("Kameraya poz verilen yüzler: KDEF'in görülmemiş 20 kişisi", x=0, pad=34)
+        a.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, frameon=False, fontsize=10.5)
+        a.tick_params(length=0)
+        a.grid(axis="x", color=IZGARA, lw=0.8)
+        a.set_axisbelow(True)
+        a.spines["bottom"].set_visible(False)
+        kaydet(f, b, "4_kdef_siniflar")
 
 
 def dikkat() -> None:

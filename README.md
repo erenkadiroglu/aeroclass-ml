@@ -4,7 +4,7 @@ BİL 415 Makine Öğrenmesi dersi projesinin "insanlar ne durumda?" bölümü. H
 
 | Bölüm | Soru | Veri (tamamı gerçek) | Yöntem |
 |---|---|---|---|
-| [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception, ConvNeXt, EfficientNetV2, Swin-B, CLIP ViT-B/L |
+| [`duygu/`](duygu) | Yüz ifadesi ne? | RAF-DB, KDEF | HOG + LR/KNN/RF/SVM, sıfırdan CNN, VGG19, ResNet50, Xception, ConvNeXt, EfficientNetV2, Swin-B, CLIP ViT-B/L, SigLIP 2, DFN CLIP |
 | [`yorgunluk/`](yorgunluk) | Uyanık mı, uykulu mu? | UTA-RLDD | Yüz noktaları + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`dikkat/`](dikkat) | Odaklanmış mı, dikkati dağınık mı? | DAiSEE | Baş/göz hareketi + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`kisi_sayisi/`](kisi_sayisi) | Sensörler kaç kişi diyor? | SDU üniversite binası; etiket: kamera sayımı | Doğrusal/polinom/Ridge/Lasso/karar ağacı/RF/SVR |
@@ -51,7 +51,7 @@ DAiSEE ölçümleri (15 GB) de aynı yolla çıkarılır:
 python dikkat/olcum.py --cikti veri/daisee
 ```
 
-CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.ipynb`](kaggle/duygu_derin.ipynb).
+CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.ipynb`](kaggle/duygu_derin.ipynb); RAF-DB + KDEF eğitimi: [`kaggle/duygu_kdef.ipynb`](kaggle/duygu_kdef.ipynb). Poz verilmiş yüzlerde dış test: `python duygu/kdef_test.py --modeller clip_vit_l clip_vit_l_kdef+clip_vit_kdef`.
 
 ## Canlı kamera
 

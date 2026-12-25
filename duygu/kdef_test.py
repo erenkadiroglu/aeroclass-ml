@@ -3,7 +3,7 @@
 Fotoğraflar canlı programın yüz hattıyla hizalanmıştır; sonuç, canlıda kameraya bakarak yapılan ifadelerin ne kadar doğru
 okunduğunu gösterir. RAF-DB ile eğitilen ağlar burada yalnızca test edilir; "_kdef" ağlarının eğitiminde bu kişiler yoktu.
 
-    python duygu/kdef_test.py --modeller clip_vit_l clip_vit clip_vit_l_kdef clip_vit_kdef
+    python duygu/kdef_test.py --modeller vgg19 clip_vit clip_vit_l clip_vit_kdef clip_vit_l_kdef clip_vit_l_kdef+clip_vit_kdef
 """
 
 from __future__ import annotations
@@ -23,14 +23,14 @@ ONBELLEK = KOK / "veri" / "duygu_olasilik"
 SONUC = KOK / "sonuclar" / "duygu"
 
 
-def olasilik(ad: str, d: pd.DataFrame) -> np.ndarray:
-    """Önce eğitimin kaydettiği test olasılıkları ("test_kdef"), yoksa ONNX modelle hesaplanır."""
+def olasilik(ad: str, d: pd.DataFrame, kume: str = "test") -> np.ndarray:
+    """d: KDEF'in o kümesi. Önce eğitimin kaydettiği olasılıklar ("test_kdef", "dogrulama_kdef"), yoksa ONNX modelle hesaplanır."""
     yol = ONBELLEK / f"{ad}.npz"
-    if yol.exists() and "test_kdef" in (o := np.load(yol)):
-        return o["test_kdef"]
-    yol = ONBELLEK / f"{ad}_kdef_test.npz"
+    if yol.exists() and f"{kume}_kdef" in (o := np.load(yol)):
+        return o[f"{kume}_kdef"]
+    yol = ONBELLEK / f"{ad}_kdef_{kume}.npz"
     if yol.exists():
-        return np.load(yol)["test"]
+        return np.load(yol)[kume]
     import onnxruntime as ort
     from torchvision import transforms as T
 
@@ -45,7 +45,7 @@ def olasilik(ad: str, d: pd.DataFrame) -> np.ndarray:
         e = np.exp(s - s.max(1, keepdims=True))
         parca.append(e / e.sum(1, keepdims=True))
     p = np.concatenate(parca)
-    np.savez_compressed(yol, test=p)
+    np.savez_compressed(yol, **{kume: p})
     return p
 
 
@@ -57,9 +57,9 @@ def main() -> None:
     d = d[d.kume == "test"].reset_index(drop=True)
     satir = []
     for ad in a.modeller:
-        o = olasilik(ad, d).argmax(1)
+        o = np.mean([olasilik(m, d) for m in ad.split("+")], axis=0).argmax(1)  # "a+b": olasılıkların ortalaması
         r = recall_score(d.sinif, o, average=None, labels=range(7))
-        satir.append({"Model": ad, "Doğruluk": accuracy_score(d.sinif, o), "F1 (macro)": f1_score(d.sinif, o, average="macro"), **{s: v for s, v in zip(SINIFLAR, r)}})
+        satir.append({"Model": ad, "Doğruluk": accuracy_score(d.sinif, o), "F1 (macro)": f1_score(d.sinif, o, average="macro"), **{s: v for s, v in zip(SINIFLAR, r, strict=True)}})
         np.savetxt(SONUC / f"kdef_hata_matrisi_{ad}.csv", confusion_matrix(d.sinif, o, labels=range(7)), fmt="%d", delimiter=",")
     t = pd.DataFrame(satir).round(3)
     t.to_csv(SONUC / "kdef.csv", index=False)
