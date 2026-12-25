@@ -103,7 +103,7 @@ class Kisi:
     kutu: np.ndarray
     son: float
     olcum: deque = field(default_factory=deque)
-    duygu: deque = field(default_factory=lambda: deque(maxlen=8))
+    duygu: deque = field(default_factory=lambda: deque(maxlen=6))  # son 6 okuma, 0,25 sn arayla: 1,5 saniyelik ortalama
     son_duygu: float = -9.0
     duygu_isi: Future | None = None
     son_yorgun: float = -9.0
@@ -303,7 +303,7 @@ class Analiz:
         if k.duygu_isi and (self.bekle or k.duygu_isi.done()):
             k.duygu.append(k.duygu_isi.result())
             k.duygu_isi = None
-        if k.duygu_isi is None and t - k.son_duygu >= 0.5:  # son 8 okuma: 4 saniyelik ortalama
+        if k.duygu_isi is None and t - k.son_duygu >= 0.25:  # kısa ifadeler (şaşırma) 4 sn ortalamada kayboluyordu
             n = n / o
             yuz = hizala(bolge, n[list(SAG_GOZ)].mean(0), n[list(SOL_GOZ)].mean(0), n[list(AGIZ)].mean(0))
             k.duygu_isi = self.duygu_havuzu.submit(self._duygu, yuz)

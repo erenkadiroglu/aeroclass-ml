@@ -5,11 +5,14 @@ GPU gerektirir (Kaggle).
     python duygu/derin.py --cikti /kaggle/working/duygu                                   # ilk altı ağ
     python duygu/derin.py --modeller clip_vit swin convnext_base --cikti /kaggle/working/b
     python duygu/derin.py --modeller clip_vit_l --epoch-ince 15 --cikti /kaggle/working/l   # T4'te yaklaşık 2 saat
+    python duygu/derin.py --modeller clip_vit_l --kdef --epoch-ince 15 --cikti /kaggle/working/k   # RAF-DB + KDEF (duygu/kdef.py)
 
 - Transfer iki aşamalıdır: önce yalnızca son katman, sonra tüm ağ düşük öğrenme oranıyla eğitilir.
 - Büyük ağlarda (ConvNeXt-Base, Swin, ViT) alt katmanlar daha düşük hızla eğitilir (katman bazlı azalma): ön eğitimde öğrenilen
   genel görme bilgisi korunur. Her ağ kendi ön eğitimindeki renk ortalamasıyla beslenir.
 - En iyi epoch doğrulama macro-F1'ine göre seçilir (early stopping). Test kümesine her model için bir kez bakılır.
+- --kdef: eğitime KDEF'in 40 kişisi, doğrulamaya 10 kişisi eklenir; model adı "<ağ>_kdef" olur. En iyi epoch RAF-DB ve KDEF
+  doğrulamasının birlikte macro-F1'ine göre seçilir. Test iki ayrı kümede raporlanır: RAF-DB testi ve KDEF'in 20 test kişisi.
 - Veri artırma yalnızca gerçek fotoğrafın çevrilmesi, hafif döndürülmesi, kırpılması ve ışığının değişmesidir.
   Görüntü üretme, MixUp ve SMOTE yoktur; dengesizlik sınıf ağırlığıyla ele alınır.
 """
@@ -100,13 +103,16 @@ def tahmin(ag, yukleyici, cihaz) -> tuple[np.ndarray, np.ndarray]:
     return torch.cat(y).numpy(), torch.cat(o).numpy()
 
 
-def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
+def egit(ag_adi: str, d: pd.DataFrame, a, cihaz) -> dict:
     torch.manual_seed(TOHUM)
-    timm_adi, boyut, batch, *ayar = AGLAR[ad]
+    ad = ag_adi + ("_kdef" if a.kdef else "")
+    timm_adi, boyut, batch, *ayar = AGLAR[ag_adi]
     hiz_ince, azalma = ayar if ayar else (a.hiz_ince, None)
     ag = (KucukCNN() if timm_adi is None else timm.create_model(timm_adi, pretrained=not a.deneme, num_classes=7, drop_rate=0.3)).to(cihaz)
     ort, sapma = (tuple(ag.pretrained_cfg["mean"]), tuple(ag.pretrained_cfg["std"])) if timm_adi else (ORT, SAPMA)
-    yuk = {k: DataLoader(Yuzler(d[d.kume == k], boyut, k == "egitim", ort, sapma), batch, shuffle=k == "egitim", num_workers=a.isci, pin_memory=True, drop_last=k == "egitim") for k in ("egitim", "dogrulama", "test")}
+    parca = {"egitim": d[d.kume == "egitim"], "dogrulama": d[d.kume == "dogrulama"], "test": d[(d.kume == "test") & (d.kaynak == "raf")], "test_kdef": d[(d.kume == "test") & (d.kaynak == "kdef")]}
+    yuk = {k: DataLoader(Yuzler(v, boyut, k == "egitim", ort, sapma), batch, shuffle=k == "egitim", num_workers=a.isci, pin_memory=True, drop_last=k == "egitim") for k, v in parca.items() if len(v)}
+    raf_dogrulama = (parca["dogrulama"].kaynak == "raf").values  # tahminler veri çerçevesi sırasıyla gelir
     say = d[d.kume == "egitim"].sinif.value_counts().sort_index().values
     agirlik = torch.tensor((say.sum() / (7 * say)) ** 0.5, dtype=torch.float32, device=cihaz)  # karekök: aşırı ağırlığı yumuşatır
     kayip = nn.CrossEntropyLoss(agirlik, label_smoothing=0.1)
@@ -155,7 +161,13 @@ def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
                     break
     ag.load_state_dict(durum)
     y, o = tahmin(ag, yuk["test"], cihaz)
-    np.savez_compressed(a.cikti / f"olasilik_{ad}.npz", dogrulama=tahmin(ag, yuk["dogrulama"], cihaz)[1], test=o)  # model birleştirme için
+    _, od = tahmin(ag, yuk["dogrulama"], cihaz)
+    ek = {}
+    if "test_kdef" in yuk:
+        yk, ok = tahmin(ag, yuk["test_kdef"], cihaz)
+        ek = {"test_kdef": ok, "dogrulama_kdef": od[~raf_dogrulama]}
+        np.savetxt(a.cikti / f"hata_matrisi_kdef_{ad}.csv", confusion_matrix(yk, ok.argmax(1), labels=range(7)), fmt="%d", delimiter=",")
+    np.savez_compressed(a.cikti / f"olasilik_{ad}.npz", dogrulama=od[raf_dogrulama], test=o, **ek)  # model birleştirme için; "dogrulama" yalnız RAF-DB
     pd.DataFrame(gecmis).round(4).to_csv(a.cikti / f"gecmis_{ad}.csv", index=False)
     np.savetxt(a.cikti / f"hata_matrisi_{ad}.csv", confusion_matrix(y, o.argmax(1), labels=range(7)), fmt="%d", delimiter=",")
     ag.eval().float().cpu()
@@ -165,7 +177,8 @@ def egit(ad: str, d: pd.DataFrame, a, cihaz) -> dict:
     except Exception as e:  # ağırlıklar .pt olarak zaten kayıtlı; sonuç kaybolmasın
         print("ONNX HATASI", ad, repr(e)[:300], flush=True)
     (a.cikti / f"duygu_{ad}.json").write_text(json.dumps({"siniflar": SINIFLAR, "boyut": boyut, "ortalama": ort, "sapma": sapma}, ensure_ascii=False))
-    return {"Model": ad, "Doğrulama F1": en_iyi, **olc(y, o.argmax(1)), "Parametre (M)": sum(p.numel() for p in ag.parameters()) / 1e6, "Süre (dk)": (time.time() - basla) / 60}
+    kdef_sonuc = {"KDEF doğruluk": accuracy_score(yk, ok.argmax(1)), "KDEF F1": f1_score(yk, ok.argmax(1), average="macro")} if ek else {}
+    return {"Model": ad, "Doğrulama F1": en_iyi, **olc(y, o.argmax(1)), **kdef_sonuc, "Parametre (M)": sum(p.numel() for p in ag.parameters()) / 1e6, "Süre (dk)": (time.time() - basla) / 60}
 
 
 def main() -> None:
@@ -179,11 +192,16 @@ def main() -> None:
     a.add_argument("--sabir", type=int, default=8)
     a.add_argument("--isci", type=int, default=4)
     a.add_argument("--deneme", action="store_true", help="kod sınaması: 40'ar görüntü, 1 epoch, ön eğitim yok")
+    a.add_argument("--kdef", action="store_true", help="KDEF'i eğitime ve doğrulamaya ekle, ayrıca test et (duygu/kdef.py)")
     a = a.parse_args()
     a.cikti.mkdir(parents=True, exist_ok=True)
-    d = liste()
+    d = liste().assign(kaynak="raf")
+    if a.kdef:
+        from kdef import liste as kdef_liste
+
+        d = pd.concat([d, kdef_liste().drop(columns="kisi").assign(kaynak="kdef")], ignore_index=True)
     if a.deneme:
-        d = d.groupby(["kume", "sinif"]).head(6)
+        d = d.groupby(["kaynak", "kume", "sinif"]).head(6)
         a.epoch_cnn = a.epoch_bas = a.epoch_ince = 1
         for k, (n, b, _, *ayar) in list(AGLAR.items()):
             AGLAR[k] = (n, b, 8, *ayar)

@@ -46,7 +46,7 @@ UYKULU = ("uykulu", "Uykulu gibi davran: gözlerini sık sık 2-3 sn kapat, baş
 DINLENME = ("normal", "Normal otur, ekrana bak")
 
 # Olay türü → (panelde ne görülmeli, kabul penceresi: başlangıçtan önce/bitişten sonra sn). Gecikme payı, kararın dayandığı süreden gelir:
-# telefon son 4 sn'deki taramaların çoğu, baş yönü son 5 sn, ifade son 4 sn'nin ortalaması, uykululuk son 1 dk.
+# telefon son 4 sn'deki taramaların çoğu, baş yönü son 5 sn, ifade son 1,5 sn'nin ortalaması, uykululuk son 1 dk.
 OLCUT = {
     "goz": ("1,5 sn'den uzun göz kapanması ölçülür", 0, 1),
     "telefon": ("durum: dikkati dağınık, neden: telefon", 0, 4),
