@@ -191,7 +191,10 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 | CLIP ViT-L/14 | 0,894 | 0,879 | 0,925 | 0,886 |
 | CLIP ViT-B/16 + KDEF | 0,847 | 0,836 | 0,900 | 0,841 |
 | CLIP ViT-L/14 + KDEF | 0,888 | 0,882 | 0,928 | 0,884 |
-| **L/14 + B/16 ortalaması, ikisi de + KDEF (seçilen)** | **0,888** | **0,878** | **0,928** | **0,883** |
+| L/14 + B/16 ortalaması, ikisi de + KDEF | 0,888 | 0,878 | 0,928 | 0,883 |
+| CLIP ViT-B/16 + KDEF + ExpW | 0,825 | 0,832 | 0,883 | 0,828 |
+| CLIP ViT-L/14 + KDEF + ExpW | 0,867 | 0,866 | 0,908 | 0,865 |
+| **L/14 + KDEF, L/14 + KDEF + ExpW ve B/16 + KDEF ortalaması (seçilen)** | **0,891** | **0,886** | **0,931** | **0,888** |
 
 **İlk seçim (yalnız RAF-DB).** Doğrulama F1'i en yüksek tek ağ CLIP ViT-L/14'tür (0,871; ikinci CLIP ViT-B/16, 0,843). Ağ grupları açgözlü ileri seçimle
 denendi (`duygu/birlestir.py`): en iyi ağdan başlanır, doğrulama F1'ini en az 0,002 artıran ağ eklenir. CLIP ViT-L'e hiçbir ağ eklenmeyince
@@ -226,7 +229,9 @@ RAF-DB ile eğitilen CLIP ViT-L, 20 test kişisinde (837 fotoğraf) sınıf baş
 | VGG19 (RAF-DB) | 0,644 | 0,98 | 0,09 | 0,71 | 0,99 | 0,79 | 0,13 | 0,83 |
 | CLIP ViT-L/14 (RAF-DB) | 0,723 | 0,99 | **0,13** | 0,81 | 1,00 | 0,95 | **0,25** | 0,93 |
 | CLIP ViT-L/14 + KDEF | 0,919 | 0,98 | 0,75 | 0,92 | 1,00 | 0,96 | 0,88 | 0,94 |
-| **L/14 + B/16 ortalaması (seçilen)** | **0,924** | 0,98 | 0,77 | 0,93 | 1,00 | 0,94 | 0,88 | 0,96 |
+| L/14 + B/16 ortalaması | 0,924 | 0,98 | 0,77 | 0,93 | 1,00 | 0,94 | 0,88 | 0,96 |
+| CLIP ViT-L/14 + KDEF + ExpW | 0,902 | 0,99 | 0,70 | 0,88 | 1,00 | 0,96 | 0,88 | 0,91 |
+| **Üçlü ortalama, ExpW ağı ile (seçilen)** | **0,921** | 0,98 | 0,76 | 0,90 | 1,00 | 0,97 | 0,90 | 0,94 |
 
 Korkmuşların %63'ü şaşkın, kızgınların %52'si iğrenmiş okunuyordu. Neden: RAF-DB'deki kızgın yüzlerin çoğu bağıran, ağzı açık yüzlerdir;
 ağzı kapalı, kaşları çatık bir kızgınlığı model hiç görmemişti. Hizalama sebep değil: üç hizalama yöntemi (iki nokta, üç nokta en küçük
@@ -239,6 +244,21 @@ Sonuç: KDEF test kişilerinde **0,723 → 0,924** (+20,1 puan; kişiler 2.000 k
 %13 → %77, kızgın %25 → %88. RAF-DB testi düşmedi: 0,925 → 0,928 (%95 aralık −0,5 / +1,0 puan). RAF-DB'de korkmuş %77'den %72'ye indi
 (74 fotoğraf), kızgın %86'dan %90'a çıktı. KDEF'te hâlâ en zor sınıf korkmuş: %19'u şaşkın okunuyor; iki ifade de kaşları kaldırıp
 gözleri açar, fark ağız ve alındadır.
+
+**Daha fazla gerçek fotoğraf: ExpW.** Korkmuş ve şaşkını ayırmak için ExpW eklendi (Zhang ve ark., 2018; internetten toplanmış
+91.793 yüz, 7 ifade). Kutusu 48 pikselden küçük yüzler atıldı, her sınıftan en çok 4.000 yüz rastgele alındı ve canlı programın yüz
+hattıyla hizalandı (`duygu/expw.py`): 24.313 yüz seçildi, 2.427'sinde yüz bulunamadı. RAF-DB ve KDEF doğrulama-test fotoğraflarının
+kopyaları yüz tanıma vektörleriyle (FaceNet, kosinüs benzerliği > 0,9) arandı ve 17 kopya atıldı; eşik, gerçek kopyalarda 0,97–0,99,
+farklı RAF-DB yüzlerinde en çok 0,88 ölçülerek seçildi. Eğitime 21.439 ExpW yüzü eklendi, ama korkmuş yalnız **917** tane: ExpW'de de az.
+ExpW yalnızca eğitimde kullanıldı; doğrulama ve test aynı kaldı (`derin.py --kdef --expw`).
+
+Tek başına iki ExpW ağı da doğrulamada gerisinde kaldı: L/14 0,894 → 0,882, B/16 0,875 → 0,856. Açgözlü seçim yine de L/14 + KDEF'e
+ExpW'li L/14'ü ekledi (doğrulama F1 0,894 → 0,898), sonra B/16'yı (0,901); aynı kuralla seçildiği için canlıya bu üçlü alındı.
+Testte önceki ikiliye göre fark ölçülemeyecek kadar küçük: RAF-DB **0,928 → 0,931** (%95 aralık −0,2 / +0,7 puan), KDEF
+**0,924 → 0,921** (kişiler yeniden örneklenerek −1,3 / +0,8 puan). RAF-DB'de korkmuş %72 → %77 (74 fotoğraf), şaşkın %91 → %90;
+KDEF'te korkmuş %77 → %76. Yani ExpW korkmuş sorununu çözmedi; eksik olan, ağzı kapalı ve kaşları kalkık korkmuş yüzlerdir.
+Bedeli hızdır: üçlü, ikiliden yaklaşık 1,8 kat fazla hesap ister. `duygu_clip_vit_l_kdef_expw.onnx` bilgisayarda yoksa canlı
+program kendiliğinden önceki ikiliyi kullanır.
 
 **Hız.** CLIP ViT-L 303 milyon parametrelidir (ONNX 1,2 GB), ViT-B 86 milyon (0,34 GB). 4 çekirdekli bir işlemcide ViT-L yüz başına
 yaklaşık 1,4 saniye sürer (yüz ve aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade ayrı bir iş parçacığında okunur,
@@ -265,7 +285,7 @@ büyüyor: RAF-DB'de VGG19'dan 6,6 puan iyi, FER2013'te 13,5 puan. Canlı kamera
 budur. FER2013'te en çok korkmuş (%14) ve kızgın (%43) zorlanıyor; korkmuşların çoğu üzgün sanılıyor. FER2013 seçim için kullanılmadı.
 KDEF ile eğitilen ağlar FER2013'te ölçülmedi.
 
-**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,928 ve 0,883; poz verilmiş yüzlerde (KDEF) 0,924 ve 0,923.
+**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,931 ve 0,888; poz verilmiş yüzlerde (KDEF) 0,921 ve 0,921.
 
 ### B. Yorgunluk
 

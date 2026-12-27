@@ -8,6 +8,7 @@ Test kümesinde en iyi tek ağa göre fark, fotoğraflar yeniden örneklenerek %
 
 --kdef: doğrulamaya KDEF'in 10 kişisi eklenir (poz verilmiş yüzler, duygu/kdef.py); KDEF'in 20 test kişisindeki doğruluk da yazılır.
     python duygu/birlestir.py --kdef --modeller clip_vit_l clip_vit clip_vit_l_kdef clip_vit_kdef --onceki clip_vit_l
+    python duygu/birlestir.py --kdef --modeller clip_vit_l clip_vit clip_vit_l_kdef clip_vit_kdef clip_vit_l_kdef_expw clip_vit_kdef_expw --onceki clip_vit_l_kdef clip_vit_kdef
 
 modeller/duygu_<ad>.onnx dosyalarını kullanır; olasılıklar veri/duygu_olasilik/ altında saklanır.
 """

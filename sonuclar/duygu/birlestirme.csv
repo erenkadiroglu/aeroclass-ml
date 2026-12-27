@@ -1,6 +1,9 @@
 Model,Adım,Doğrulama F1,Doğruluk,F1 (macro),KDEF doğruluk
 clip_vit_l_kdef,1,0.894,0.928,0.884,0.919
-clip_vit_l_kdef + clip_vit_kdef,2,0.898,0.928,0.883,0.924
+clip_vit_l_kdef + clip_vit_l_kdef_expw,2,0.898,0.932,0.889,0.915
+clip_vit_l_kdef + clip_vit_l_kdef_expw + clip_vit_kdef,3,0.901,0.931,0.888,0.921
+clip_vit_l_kdef_expw,,0.882,0.908,0.865,0.902
 clip_vit_kdef,,0.875,0.9,0.841,0.908
+clip_vit_kdef_expw,,0.856,0.883,0.828,0.896
 clip_vit_l,,0.813,0.925,0.886,0.723
 clip_vit,,0.784,0.903,0.845,0.719
