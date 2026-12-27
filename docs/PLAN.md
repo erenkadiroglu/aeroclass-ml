@@ -318,6 +318,13 @@ insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışma
 - **Sınır:** kişi derse uykulu başlarsa model bunu onun normali sanabilir.
 - **Rastgele bölme tuzağı:** aynı RF, pencereler rastgele bölünürse 0,880, kişiler ayrılırsa 0,691 doğruluk veriyor (ayar aranmadan).
   Aradaki fark modelin yorgunluğu değil kişiyi tanımasından gelir; doğru sayı kişi bazlı olandır. Pencereler yarı yarıya örtüştüğü için rastgele bölme ayrıca aynı saniyeleri iki tarafa da koyar.
+- **Göz kırpmanın biçimi denendi, katkı yok** (`yorgunluk/dinamik.py`, 27 Aralık). Yedi yeni ölçüm: göz kapağının kapanma ve açılma
+  hızı, genliğin hıza oranı (AVR), yarım saniyeyi aşan kapanmalar, kırpma aralıklarının düzensizliği, göz açıklığının yavaş değişimi,
+  başın öne düşmesi. Yedisi de ortam süzgecini geçti (DAiSEE ile ayırma AUC ≤ 0,70). Seçim iç içe yapıldı: her dış katta yalnızca
+  eğitim kişileriyle, iç döngüde AUC'yi en az 0,002 artıran ölçüm eklendi. İki katta birer ölçüm (AVR, açılma hızı) seçildi, ikisinde
+  hiçbiri. Dış katlarda sonuç değişmedi: ROC-AUC 0,820 → 0,817 (fark %95 aralığı −0,009 / +0,002), doğruluk 0,739 → 0,737.
+  Bütün kişilerle yapılan seçim de hiçbirini almadı; canlı model aynı kaldı. Saniyede 15 karede bir kırpma 2–6 kareye düşüyor,
+  hız ölçümü bu çözünürlükte kaba kalıyor; yavaş değişim (tek başına AUC 0,777) ise mevcut göz açıklığı sapmasıyla aynı bilgiyi taşıyor.
 - **Üç sınıf** (5.552 pencere): doğruluk 0,457, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
   problem uyanık/uykulu olarak kaldı.
 
@@ -346,6 +353,18 @@ Yüz ifadesi (A) sınıf için dolaylı bir bilgidir; "odaklanmış / dikkati da
 
 - Seçim doğrulama kümesine göre yapılır. Oylama iki modelin olasılıklarını ortalar; test AUC'si için %95 güven aralığı 0,70–0,86
   (kişiler yeniden örneklenerek). Oylama, tekli modellerin test sonuçları görüldükten sonra eklendi; lojistik regresyona üstünlüğü testte çok küçük.
+- **Denenip alınmayan üç geliştirme** (`dikkat/gelisim.py`, 27 Aralık; seçim doğrulama kişilerinde, kişilerin ilk 6 klibi normal için
+  ayrıldığı için 1.315 doğrulama klibi). Hiçbiri mevcut modeli geçmedi, teste yalnızca mevcut yapılandırmayla bakıldı (aynı kliplerde 0,801):
+
+  | Deneme | Doğrulama AUC |
+  |---|---|
+  | **Mevcut: Oylama (LR+RF), 10 sn** | **0,721** |
+  | Kişinin kendi normalinden fark (ilk 1 dakika) | 0,706 |
+  | Son 30 saniyenin ortalaması | 0,689 |
+  | Gradyan artırma (HistGradientBoosting) | 0,691 |
+
+  DAiSEE'de ilgi etiketi her 10 saniyelik klip için ayrı verilir ve komşu kliplerde sık değişir; ortalama almak bu değişimi siliyor.
+  Kişinin normalinden fark ise kişiler arasındaki farkı siliyor: bazı kişiler genel olarak daha az ilgili, bu da bilgi taşıyor.
 - **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %34 kadarını yakalar, diğerlerinin %3,9 kadarına yanlış alarm verir. Düşük ilgi
   seyrek olduğu için uyarıların yalnızca %31 kadarı doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
 - **Doğrudan görülen iki neden modelden önce gelir** ve panelde yazılır:

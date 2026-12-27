@@ -1,0 +1,13 @@
+Model,Öznitelik,Karar,Doğrulama AUC
+Oylama (LR+RF),ölçümler,10 sn,0.721
+Oylama (LR+RF),ölçümler,son 30 sn,0.689
+Oylama (LR+RF),ölçümler + kişinin normalinden fark,10 sn,0.706
+Oylama (LR+RF),ölçümler + kişinin normalinden fark,son 30 sn,0.67
+Lojistik regresyon,ölçümler,10 sn,0.711
+Lojistik regresyon,ölçümler,son 30 sn,0.68
+Lojistik regresyon,ölçümler + kişinin normalinden fark,10 sn,0.686
+Lojistik regresyon,ölçümler + kişinin normalinden fark,son 30 sn,0.651
+Gradyan artırma,ölçümler,10 sn,0.691
+Gradyan artırma,ölçümler,son 30 sn,0.648
+Gradyan artırma,ölçümler + kişinin normalinden fark,10 sn,0.663
+Gradyan artırma,ölçümler + kişinin normalinden fark,son 30 sn,0.639

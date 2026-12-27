@@ -1,0 +1,3 @@
+Ölçümler,Doğruluk,F1 (macro),ROC-AUC,1 dk doğruluk,1 dk ROC-AUC,AUC farkı %95
+Mevcut 11 ölçüm,0.739,0.738,0.82,0.75,0.834,
++ iç döngüde seçilen yeni ölçümler,0.737,0.736,0.817,0.747,0.831,-0.009 / +0.002
