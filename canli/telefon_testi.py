@@ -39,7 +39,9 @@ def main() -> None:
 
     a = argparse.ArgumentParser()
     a.add_argument("--veri", type=Path, default=KOK / "veri" / "coco")
-    a.add_argument("--yolo", default="yolo26m.pt")
+    a.add_argument("--yolo", default="yolo26x.pt")
+    a.add_argument("--boyut", type=int, default=640, help="YOLO'nun girdi boyutu; büyüdükçe küçük telefonlar görünür, hız düşer")
+    a.add_argument("--cikti", default="telefon.csv")
     a = a.parse_args()
     a.veri.mkdir(parents=True, exist_ok=True)
     indir("annotations/annotations_trainval2017.zip", a.veri / "etiket.zip")
@@ -56,15 +58,16 @@ def main() -> None:
 
     model, satir = YOLO(a.yolo), []
     for i in secilen:
-        k = model.predict(a.veri / ad[i], classes=[KISI, TELEFON], conf=0.1, verbose=False)[0].boxes.cpu().numpy()
+        k = model.predict(a.veri / ad[i], classes=[KISI, TELEFON], conf=0.1, imgsz=a.boyut, verbose=False)[0].boxes.cpu().numpy()
         bulunan = [(b, g) for b, c, g in zip(k.xyxy, k.cls, k.conf, strict=True) if int(c) == TELEFON]
         for kk in kisi[i]:
-            satir.append((any(elinde(t, kk) for t in telefon.get(i, [])), max((g for b, g in bulunan if elinde(b, kk)), default=0.0)))
-    r = np.array(satir)
-    var = r[:, 0] == 1
-    s = pd.DataFrame([{"Güven eşiği": e, "Yakalanan": (r[var, 1] > e).mean(), "Yanlış alarm": (r[~var, 1] > e).mean()} for e in (0.15, 0.25, 0.35, 0.5)]).round(3)
+            satir.append((i, any(elinde(t, kk) for t in telefon.get(i, [])), max((g for b, g in bulunan if elinde(b, kk)), default=0.0)))
+    r = pd.DataFrame(satir, columns=["resim", "telefon", "guven"])
+    r.to_csv(a.veri / f"telefon_ham_{Path(a.yolo).stem}_{a.boyut}.csv", index=False)  # kişi başına en yüksek telefon güveni (telefon_sec.py)
+    var = r.telefon.values
+    s = pd.DataFrame([{"Güven eşiği": e, "Yakalanan": (r.guven[var] > e).mean(), "Yanlış alarm": (r.guven[~var] > e).mean()} for e in (0.15, 0.25, 0.35, 0.5)]).round(3)
     print(f"{var.sum()} telefonlu, {(~var).sum()} telefonsuz kişi\n{s.to_string(index=False)}")
-    s.to_csv(KOK / "sonuclar" / "dikkat" / "telefon.csv", index=False)
+    s.to_csv(KOK / "sonuclar" / "dikkat" / a.cikti, index=False)
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ def main() -> None:
     a.add_argument("--veri", type=Path, default=KOK / "veri" / "coco")
     a.add_argument("--modeller", nargs="+", default=["yolov8m.pt", "yolo11m.pt", "yolo26m.pt", "yolo26l.pt", "yolo26x.pt", "rtdetr-l.pt"])
     a.add_argument("--sayi", type=int, default=500)
+    a.add_argument("--boyut", type=int, default=640, help="YOLO girdi boyutu; 640 dışındakiler yolo_<boyut>.csv'ye yazılır")
     a = a.parse_args()
     a.veri.mkdir(parents=True, exist_ok=True)
     indir("annotations/annotations_trainval2017.zip", a.veri / "etiket.zip")
@@ -53,10 +54,10 @@ def main() -> None:
     satir = []
     for m in a.modeller:
         model, tahmin, sayi, sure = YOLO(m), [], [], []
-        model.predict(a.veri / ad[resimler[0]], verbose=False)  # ısınma
+        model.predict(a.veri / ad[resimler[0]], imgsz=a.boyut, verbose=False)  # ısınma
         for i in resimler:
             b = time.perf_counter()
-            k = model.predict(a.veri / ad[i], classes=[0], conf=0.001, max_det=300, verbose=False)[0].boxes.cpu().numpy()
+            k = model.predict(a.veri / ad[i], classes=[0], conf=0.001, max_det=300, imgsz=a.boyut, verbose=False)[0].boxes.cpu().numpy()
             sure.append(time.perf_counter() - b)
             for (x1, y1, x2, y2), g in zip(k.xyxy, k.conf, strict=True):
                 tahmin.append({"image_id": i, "category_id": 1, "bbox": [float(x1), float(y1), float(x2 - x1), float(y2 - y1)], "score": float(g)})
@@ -66,12 +67,12 @@ def main() -> None:
             d.params.imgIds, d.params.catIds = resimler, [1]
             d.evaluate(), d.accumulate(), d.summarize()
         satir.append({
-            "Model": Path(m).stem, "AP": d.stats[0], "AP50": d.stats[1], "AP (küçük)": d.stats[3], "AP (orta)": d.stats[4], "AP (büyük)": d.stats[5],
+            "Model": Path(m).stem + ("" if a.boyut == 640 else f" ({a.boyut})"), "AP": d.stats[0], "AP50": d.stats[1], "AP (küçük)": d.stats[3], "AP (orta)": d.stats[4], "AP (büyük)": d.stats[5],
             "Bulunan (AR100)": d.stats[8], "Sayım hatası (MAE)": float(np.abs(np.array(sayi) - gercek).mean()),
             "Parametre (M)": sum(p.numel() for p in model.model.parameters()) / 1e6, "İşlemci süresi (ms)": 1000 * float(np.median(sure)),
         })  # fmt: skip
         print({k: round(v, 3) if isinstance(v, float) else v for k, v in satir[-1].items()}, flush=True)
-        pd.DataFrame(satir).round(3).to_csv(KOK / "sonuclar" / "canli" / "yolo.csv", index=False)
+        pd.DataFrame(satir).round(3).to_csv(KOK / "sonuclar" / "canli" / ("yolo.csv" if a.boyut == 640 else f"yolo_{a.boyut}.csv"), index=False)
     print(pd.DataFrame(satir).round(3).to_string(index=False))
 
 

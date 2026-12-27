@@ -53,7 +53,11 @@ EN_KUCUK_YUZ = 48  # piksel; altında ifade ve göz ölçümü güvenilmez
 OLCUM_HIZI = 15  # saniyede yüz ölçümü; eğitim videoları da bu hızda ölçüldü, kamera daha hızlıysa kareler atlanır
 NORMAL_EN_AZ = 3  # kişinin normali için en az bu kadar pencere (yaklaşık 1 dakika) gerekir
 BAS_ACISI = 25  # derece; ilgiyle izleyenler (DAiSEE) kendi normalinden bu kadar uzağa neredeyse hiç dönmüyor (dikkat/bas_acisi.py)
-TELEFON_GUVEN = 0.35  # YOLO'nun telefon güveni (canli/telefon_testi.py)
+# Telefon (canli/telefon_sec.py): ekran kartında ikinci bir YOLO geçişi 1280 pikselde yalnız telefon arar, güven 0,20; COCO'nun
+# ayrı yarısında yakalama %73 -> %85, yanlış alarm değişmedi. Kişiler 640 pikselde kalır: 1280'de yakındaki kişiler bölünüp
+# kaçıyor (kişi AP 0,645 -> 0,565, sayım hatası 0,28 -> 0,45; sonuclar/canli/yolo_1280.csv). Ekran kartı yoksa tek geçiş, 0,35.
+TELEFON_GPU, TELEFON_CPU = (1280, 0.20), (640, 0.35)  # (girdi boyutu, güven)
+KISI_GUVEN = 0.35  # kişi sayımı bu eşikle ölçüldü (canli/yolo_karsilastir.py)
 KISI, TELEFON = 0, 67  # COCO sınıfları
 EN_AZ_PARLAKLIK, EN_AZ_NETLIK = 18, 5  # yüzün ortalama grisi; kontrast / kumlanma. Altında göz kırpmalar seçilemiyor (canli/isik_testi.py)
 YORGUN_EN_AZ_FPS = 8  # göz kırpma ~0,2 sn sürer; daha yavaş ölçümde kaçırılır
@@ -202,6 +206,10 @@ class Analiz:
         from ultralytics import YOLO
 
         self.yolo, self.duygu, self.en_cok = YOLO(yolo), Birlesik(duygu), en_cok_yuz
+        import torch
+
+        self.telefon_ayari = TELEFON_GPU if torch.cuda.is_available() else TELEFON_CPU
+        self.telefon_yolo = YOLO(yolo) if self.telefon_ayari[0] != 640 else None  # ayrı nesne: takipçinin durumu karışmasın
         y = joblib.load(KOK / "modeller" / "yorgunluk.joblib")
         assert y["oznitelikler"] == KOLONLAR, "yorgunluk modeli eski özniteliklerle eğitilmiş"
         self.yorgun = y["model"]
@@ -223,11 +231,21 @@ class Analiz:
         s = 1000 * (time.perf_counter() - basla)
         self.ms[ad] = 0.9 * self.ms.get(ad, s) + 0.1 * s
 
-    def _yolo(self, kare: np.ndarray):
+    def _yolo(self, kare: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(kişi kutuları, takip numaraları, telefon kutuları)"""
         b = time.perf_counter()
-        s = self.yolo.track(kare, classes=[KISI, TELEFON], conf=TELEFON_GUVEN, persist=True, verbose=False)[0].boxes.cpu()
+        boyut, guven = self.telefon_ayari
+        ayri = boyut != 640  # telefon ikinci geçişte aranır
+        s = self.yolo.track(kare, classes=[KISI] if ayri else [KISI, TELEFON], conf=KISI_GUVEN if ayri else min(KISI_GUVEN, guven), persist=True, verbose=False)[0].boxes.cpu()
+        sinif, xy, g = s.cls.int().numpy(), s.xyxy.numpy(), s.conf.numpy()
+        izler = np.full(len(xy), -1) if s.id is None else s.id.int().numpy()
+        kisi = (sinif == KISI) & (g >= KISI_GUVEN)
+        if not ayri:
+            telefon = xy[(sinif == TELEFON) & (g >= guven)]
+        else:
+            telefon = self.telefon_yolo.predict(kare, classes=[TELEFON], conf=guven, imgsz=boyut, verbose=False)[0].boxes.cpu().xyxy.numpy()
         self.olc_sure("kişi bulma", b)
-        return s
+        return xy[kisi], izler[kisi], telefon
 
     def _duygu(self, yuz: np.ndarray) -> np.ndarray:
         b = time.perf_counter()
@@ -242,11 +260,8 @@ class Analiz:
             self.is_ = self.havuz.submit(self._yolo, kare)
         if self.is_ is None or not (self.bekle or self.is_.done()):
             return
-        s, self.is_ = self.is_.result(), None
-        sinif, xy = s.cls.int().numpy(), s.xyxy.numpy()
-        telefonlar = xy[sinif == TELEFON]
-        izler = np.full(len(xy), -1) if s.id is None else s.id.int().numpy()
-        kisiler = tekille([(int(no), k) for no, k, c in zip(izler, xy, sinif, strict=True) if c == KISI])
+        (xy, izler, telefonlar), self.is_ = self.is_.result(), None
+        kisiler = tekille([(int(no), k) for no, k in zip(izler, xy, strict=True)])
         self.sayi = len(kisiler)
         for no, kutu in kisiler:
             if no < 0:

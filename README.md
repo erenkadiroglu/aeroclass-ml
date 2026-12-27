@@ -61,6 +61,9 @@ python canli/calistir.py --kaynak 0
 
 Kişi bulma modeli YOLO26x'tir; YOLOv8, YOLO11, YOLO26 ve RT-DETR aynı COCO fotoğraflarında karşılaştırılarak seçildi
 (`canli/yolo_karsilastir.py`, sonuç `sonuclar/canli/yolo.csv`). İlk çalıştırmada kendiliğinden indirilir.
+Ekran kartında telefon ayrıca 1280 pikselde aranır; ayar COCO'nun ayrı yarısında seçildi (`canli/telefon_testi.py --boyut 1280`,
+`canli/telefon_sec.py`, sonuç `sonuclar/dikkat/telefon_secim.csv`). İfade modelleri ekran kartında yarım duyarlıkla (FP16) çalışır;
+ilk açılışta FP16 kopyaları bir kez yazılır.
 
 Sistem doğrulaması (panel, kişinin kendi kaydında yönergeyle yapılan olayları yakalıyor mu?):
 

@@ -245,6 +245,10 @@ yaklaşık 1,4 saniye sürer (yüz ve aynası birlikte); bu yüzden ekran kartı
 görüntü akışını yavaşlatmaz; panelin "ifade" süresi gerçek hızı gösterir. Ekran kartı yoksa `--duygu modeller/duygu_clip_vit_kdef.onnx`
 ile yalnız ViT-B kullanılır (RAF-DB 0,900, KDEF 0,908).
 
+Ekran kartında modeller **yarım duyarlıkla (FP16)** çalışır: ilk açılışta her modelin FP16 kopyası bir kez yazılır (`*_fp16.onnx`,
+boyutun yarısı). RAF-DB ve KDEF testinden 400'er fotoğrafta (toplam 1.600 model-fotoğraf çifti) FP16, FP32 ile **her fotoğrafta aynı
+sınıfı** verdi; doğruluk değişmedi, olasılıklardaki en büyük fark 0,08. Hız kazancı dizüstü bilgisayarın ekran kartında ölçülecek.
+
 **Dış sınav, FER2013** (7.178 fotoğraf; 48×48, gri; en sık sınıf 0,247):
 
 | Model | RAF-DB | FER2013 | FER2013 F1 |
@@ -345,8 +349,21 @@ Yüz ifadesi (A) sınıf için dolaylı bir bilgidir; "odaklanmış / dikkati da
 - **Canlı eşik sıkıdır:** testte düşük ilgili kliplerin %34 kadarını yakalar, diğerlerinin %3,9 kadarına yanlış alarm verir. Düşük ilgi
   seyrek olduğu için uyarıların yalnızca %31 kadarı doğrudur. Bu yüzden tek kişiye değil, **sınıfın oranına ve zaman içindeki değişimine** bakılmalıdır.
 - **Doğrudan görülen iki neden modelden önce gelir** ve panelde yazılır:
-  - *Telefon:* YOLO26x kişiyle birlikte telefonu da arar. COCO val2017'de (YOLO'nun eğitimde görmediği fotoğraflar) telefonlu kişilerin %76 kadarını
-    bulur, telefonsuzların %1,4 kadarında yanılır (`canli/telefon_testi.py`). Canlıda son 4 saniyelik taramaların çoğunda görülmesi gerekir.
+  - *Telefon:* YOLO26x telefonu arar; canlıda son 4 saniyelik taramaların çoğunda görülmesi gerekir. Telefon küçük bir nesne olduğu için
+    ekran kartında görüntü ikinci kez, **1280 pikselde** ve yalnızca telefon için taranır. Ayar COCO val2017'de (YOLO'nun eğitimde görmediği
+    fotoğraflar; 161 telefonlu, 588 telefonsuz kişi) seçildi: fotoğraflar rastgele ikiye bölündü, girdi boyutu (640/960/1280) ve güven
+    eşiği bir yarıda, telefonsuzlarda yanlış alarm %1,5'i geçmeyecek biçimde seçildi; sonuç dokunulmamış öbür yarıda ölçüldü
+    (`canli/telefon_testi.py`, `canli/telefon_sec.py`):
+
+    | Ayar | Yakalanan telefonlu kişi | Telefonsuzda yanlış alarm |
+    |---|---|---|
+    | Eski: 640 piksel, güven 0,35 | %73,4 | %2,5 |
+    | **Yeni: 1280 piksel, güven 0,20** | **%84,8** | **%2,1** |
+
+    Yakalamadaki artış %95 güven aralığında +2,4 / +20,7 puan (fotoğraflar yeniden örneklenerek); yanlış alarm farkı anlamlı değil
+    (−3,0 / +1,9). Test yarısında 79 telefonlu kişi olduğu için aralık geniş. Kişiler yine 640 pikselde bulunur: 1280'de yakındaki
+    büyük kişiler kaçıyor (kişi AP 0,645 → 0,565, sayım hatası 0,28 → 0,45; `sonuclar/canli/yolo_1280.csv`). Ekran kartı yoksa
+    ikinci tarama yapılmaz, eski ayar kullanılır.
   - *Başka yöne bakma:* baş, kişinin kendi alışılmış yönünden 25 dereceden fazla dönükse. DAiSEE'deki 7.470 ilgili klibin %0,03 kadarında tetiklenir
     (`dikkat/bas_acisi.py`). Düşük ilgili kliplerde de seyrektir; amacı DAiSEE'de bulunmayan "yana dönme" durumunu yakalamaktır.
 - Rastgele bölme 0,757, kişi bazlı bölme 0,735 verir: model kişiyi değil davranışı öğreniyor.
