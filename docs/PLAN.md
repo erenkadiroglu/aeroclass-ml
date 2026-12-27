@@ -267,7 +267,8 @@ ile yalnız ViT-B kullanılır (RAF-DB 0,900, KDEF 0,908).
 
 Ekran kartında modeller **yarım duyarlıkla (FP16)** çalışır: ilk açılışta her modelin FP16 kopyası bir kez yazılır (`*_fp16.onnx`,
 boyutun yarısı). RAF-DB ve KDEF testinden 400'er fotoğrafta (toplam 1.600 model-fotoğraf çifti) FP16, FP32 ile **her fotoğrafta aynı
-sınıfı** verdi; doğruluk değişmedi, olasılıklardaki en büyük fark 0,08. Hız kazancı dizüstü bilgisayarın ekran kartında ölçülecek.
+sınıfı** verdi; doğruluk değişmedi, olasılıklardaki en büyük fark 0,08. ExpW'li L/14 için aynı sınama 150 + 150 fotoğrafta yapıldı:
+yine her fotoğrafta aynı sınıf, en büyük fark 0,006. Hız kazancı dizüstü bilgisayarın ekran kartında ölçülecek.
 
 **Dış sınav, FER2013** (7.178 fotoğraf; 48×48, gri; en sık sınıf 0,247):
 
