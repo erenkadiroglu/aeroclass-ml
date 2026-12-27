@@ -15,7 +15,10 @@ GPU gerektirir (Kaggle).
 - --kdef: eğitime KDEF'in 40 kişisi, doğrulamaya 10 kişisi eklenir; model adı "<ağ>_kdef" olur. En iyi epoch RAF-DB ve KDEF
   doğrulamasının birlikte macro-F1'ine göre seçilir. Test iki ayrı kümede raporlanır: RAF-DB testi ve KDEF'in 20 test kişisi.
 - --expw: ExpW'den seçilen yüzler yalnızca eğitime eklenir (duygu/expw.py); model adına "_expw" eklenir.
-- Veri artırma yalnızca gerçek fotoğrafın çevrilmesi, hafif döndürülmesi, kırpılması ve ışığının değişmesidir.
+- --kucuk: uzaktaki öğrenci. Eğitim fotoğraflarının yarısı, yüz canlıda 32–96 piksel genişliğinde görülmüş gibi küçültülüp
+  geri büyütülür (duygu/cozunurluk.py ile aynı işlem). En iyi epoch, doğrulamanın keskin hâli ile 48 piksellik hâlinin
+  (canlıdaki en küçük yüz) macro-F1 ortalamasıyla seçilir. Doğrulama ve test fotoğrafları aynıdır. Model adına "_kucuk" eklenir.
+- Veri artırma yalnızca gerçek fotoğrafın çevrilmesi, hafif döndürülmesi, kırpılması, ışığının değişmesi ve küçültülmesidir.
   Görüntü üretme, MixUp ve SMOTE yoktur; dengesizlik sınıf ağırlığıyla ele alınır.
 """
 
@@ -24,6 +27,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import random
 import time
 from pathlib import Path
 
@@ -73,14 +77,31 @@ class KucukCNN(nn.Module):
         return self.bas(self.govde(x))
 
 
+YUZ_PIKSEL = 95  # 100×100 hizalı fotoğrafta yüz noktalarının genişliği (duygu/cozunurluk.py)
+
+
+class Kucult:
+    """Uzaktaki yüz: hizalı fotoğraf, yüz canlıda `px` piksel genişliğinde görülmüş gibi küçültülüp geri büyütülür."""
+
+    def __init__(self, alt: float = 32, ust: float = 96, olasilik: float = 0.5, sabit: float | None = None) -> None:
+        self.alt, self.ust, self.olasilik, self.sabit = alt, ust, olasilik, sabit
+
+    def __call__(self, g: Image.Image) -> Image.Image:
+        if self.sabit is None and random.random() >= self.olasilik:
+            return g
+        px = self.sabit or random.uniform(self.alt, self.ust)
+        r = max(8, round(g.width * px / YUZ_PIKSEL))
+        return g.resize((r, r), Image.BOX).resize(g.size, Image.BILINEAR) if r < g.width else g
+
+
 class Yuzler(Dataset):
-    def __init__(self, d: pd.DataFrame, boyut: int, egitim: bool, ort=ORT, sapma=SAPMA) -> None:
+    def __init__(self, d: pd.DataFrame, boyut: int, egitim: bool, ort=ORT, sapma=SAPMA, kucult: Kucult | None = None) -> None:
         self.d = d.reset_index(drop=True)
-        son = [T.ToTensor(), T.Normalize(ort, sapma)]
+        son, on = [T.ToTensor(), T.Normalize(ort, sapma)], [kucult] if kucult else []
         if egitim:
-            self.t = T.Compose([T.RandomResizedCrop(boyut, (0.8, 1.0), (0.9, 1.1)), T.RandomHorizontalFlip(), T.RandomRotation(12), T.ColorJitter(0.3, 0.3, 0.2), T.RandomGrayscale(0.1), *son])
+            self.t = T.Compose([*on, T.RandomResizedCrop(boyut, (0.8, 1.0), (0.9, 1.1)), T.RandomHorizontalFlip(), T.RandomRotation(12), T.ColorJitter(0.3, 0.3, 0.2), T.RandomGrayscale(0.1), *son])
         else:
-            self.t = T.Compose([T.Resize((boyut, boyut)), *son])
+            self.t = T.Compose([*on, T.Resize((boyut, boyut)), *son])
 
     def __len__(self) -> int:
         return len(self.d)
@@ -107,13 +128,15 @@ def tahmin(ag, yukleyici, cihaz) -> tuple[np.ndarray, np.ndarray]:
 
 def egit(ag_adi: str, d: pd.DataFrame, a, cihaz) -> dict:
     torch.manual_seed(TOHUM)
-    ad = ag_adi + ("_kdef" if a.kdef else "") + ("_expw" if a.expw else "")
+    ad = ag_adi + ("_kdef" if a.kdef else "") + ("_expw" if a.expw else "") + ("_kucuk" if a.kucuk else "")
     timm_adi, boyut, batch, *ayar = AGLAR[ag_adi]
     hiz_ince, azalma = ayar if ayar else (a.hiz_ince, None)
     ag = (KucukCNN() if timm_adi is None else timm.create_model(timm_adi, pretrained=not a.deneme, num_classes=7, drop_rate=0.3)).to(cihaz)
     ort, sapma = (tuple(ag.pretrained_cfg["mean"]), tuple(ag.pretrained_cfg["std"])) if timm_adi else (ORT, SAPMA)
     parca = {"egitim": d[d.kume == "egitim"], "dogrulama": d[d.kume == "dogrulama"], "test": d[(d.kume == "test") & (d.kaynak == "raf")], "test_kdef": d[(d.kume == "test") & (d.kaynak == "kdef")]}
-    yuk = {k: DataLoader(Yuzler(v, boyut, k == "egitim", ort, sapma), batch, shuffle=k == "egitim", num_workers=a.isci, pin_memory=True, drop_last=k == "egitim") for k, v in parca.items() if len(v)}
+    yuk = {k: DataLoader(Yuzler(v, boyut, k == "egitim", ort, sapma, Kucult() if a.kucuk and k == "egitim" else None), batch, shuffle=k == "egitim", num_workers=a.isci, pin_memory=True, drop_last=k == "egitim") for k, v in parca.items() if len(v)}
+    if a.kucuk:  # canlıdaki en küçük yüz (48 piksel)
+        yuk["dogrulama_48"] = DataLoader(Yuzler(parca["dogrulama"], boyut, False, ort, sapma, Kucult(sabit=48)), batch, num_workers=a.isci, pin_memory=True)
     raf_dogrulama = (parca["dogrulama"].kaynak == "raf").values  # tahminler veri çerçevesi sırasıyla gelir
     say = d[d.kume == "egitim"].sinif.value_counts().sort_index().values
     agirlik = torch.tensor((say.sum() / (7 * say)) ** 0.5, dtype=torch.float32, device=cihaz)  # karekök: aşırı ağırlığı yumuşatır
@@ -153,6 +176,9 @@ def egit(ag_adi: str, d: pd.DataFrame, a, cihaz) -> dict:
                 top += k.item()
             y, o = tahmin(ag, yuk["dogrulama"], cihaz)
             f = f1_score(y, o.argmax(1), average="macro")
+            if a.kucuk:
+                y48, o48 = tahmin(ag, yuk["dogrulama_48"], cihaz)
+                f = (f + f1_score(y48, o48.argmax(1), average="macro")) / 2
             gecmis.append({"asama": asama, "epoch": e, "egitim_kayip": top / len(yuk["egitim"]), "dogrulama_dogruluk": accuracy_score(y, o.argmax(1)), "dogrulama_f1": f})
             print(f"{ad:9s} {asama:20s} {e:2d}/{epoch}  kayıp {gecmis[-1]['egitim_kayip']:.3f}  doğrulama F1 {f:.3f}", flush=True)
             if f > en_iyi:
@@ -196,6 +222,7 @@ def main() -> None:
     a.add_argument("--deneme", action="store_true", help="kod sınaması: 40'ar görüntü, 1 epoch, ön eğitim yok")
     a.add_argument("--kdef", action="store_true", help="KDEF'i eğitime ve doğrulamaya ekle, ayrıca test et (duygu/kdef.py)")
     a.add_argument("--expw", action="store_true", help="ExpW'yi yalnızca eğitime ekle (önce duygu/expw.py ile hazırlanmalı)")
+    a.add_argument("--kucuk", action="store_true", help="uzaktaki yüzler için eğitim fotoğraflarını küçült; seçimde 48 piksellik doğrulama da sayılır")
     a = a.parse_args()
     a.cikti.mkdir(parents=True, exist_ok=True)
     d = liste().assign(kaynak="raf")

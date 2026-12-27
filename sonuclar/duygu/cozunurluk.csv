@@ -1,0 +1,9 @@
+Model,Yüz (piksel),Küme,Doğruluk,F1 (macro)
+clip_vit_kdef,keskin,dogrulama,0.904,0.842
+clip_vit_kdef,keskin,dogrulama_kdef,0.919,0.92
+clip_vit_kdef,32,dogrulama,0.837,0.76
+clip_vit_kdef,32,dogrulama_kdef,0.862,0.861
+clip_vit_kdef,48,dogrulama,0.878,0.813
+clip_vit_kdef,48,dogrulama_kdef,0.885,0.886
+clip_vit_kdef,64,dogrulama,0.886,0.82
+clip_vit_kdef,64,dogrulama_kdef,0.902,0.903
