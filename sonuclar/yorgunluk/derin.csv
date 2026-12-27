@@ -1,0 +1,7 @@
+Model,Doğruluk,F1 (macro),ROC-AUC,1 dk doğruluk,1 dk ROC-AUC
+Mevcut (göz ve baş ölçümleri),0.739,0.738,0.82,0.75,0.834
+"Yüz vektörü (C=0,01)",0.735,0.735,0.817,0.739,0.826
+"Yüz vektörü (C=0,1)",0.733,0.732,0.815,0.739,0.823
+"Mevcut + yüz vektörü, olasılık ortalaması",0.76,0.759,0.847,0.763,0.859
+Mevcut ölçümler + ifade olasılıkları,0.746,0.746,0.829,0.754,0.842
+İç döngüde seçilen (raporlanan),0.76,0.759,0.847,0.763,0.859

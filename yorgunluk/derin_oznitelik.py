@@ -31,7 +31,7 @@ SURE_SN, ADIM_SN = 600, 1.0
 def videolar(kok: Path) -> list[dict]:
     satir = []
     for y in sorted(p for p in kok.rglob("*") if p.suffix.lower() in UZANTI):
-        m, kat = re.match(r"^(10|5|0)(?:_(\d))?$", y.stem), re.search(r"Fold(\d)", str(y), re.I)
+        m, kat = re.match(r"^(10|5|0)(?:_(\d))?$", y.stem), re.search(r"Fold(\d)", str(y), re.IGNORECASE)
         if m and kat:
             satir.append({"yol": str(y), "kat": int(kat[1]), "kisi": y.parent.name + (f"p{m[2]}" if m[2] else ""), "durum": int(m[1])})
     return satir
@@ -90,9 +90,32 @@ def vektor_modeli(onnx_yolu: Path, hedef: Path) -> Path:
     return hedef
 
 
-def main() -> None:
-    import cv2
+def vektor_oturumu(model: Path, gecici: Path) -> tuple:
+    """(ONNX oturumu, ayar): ifade skorları ve 768 sayılık vektör birlikte çıkar."""
     import onnxruntime as ort
+
+    ayar = json.loads(model.with_suffix(".json").read_text())
+    oturum = ort.InferenceSession(str(vektor_modeli(model, gecici)), ort.SessionOptions(), providers=["CPUExecutionProvider"])
+    return oturum, ayar
+
+
+def vektor_hesapla(oturum, ayar: dict, yuz: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """100x100 hizalı BGR yüzler -> (vektör float16 [n, 768], ifade olasılığı float16 [n, 7]). Ayna görüntü kullanılmaz."""
+    import cv2
+
+    ort_, sapma = np.array(ayar["ortalama"], np.float32), np.array(ayar["sapma"], np.float32)
+    vek, olas = np.zeros((len(yuz), 768), np.float16), np.zeros((len(yuz), 7), np.float16)
+    for i in range(0, len(yuz), 32):
+        g = np.stack([cv2.resize(cv2.cvtColor(y, cv2.COLOR_BGR2RGB), (ayar["boyut"],) * 2, interpolation=cv2.INTER_LINEAR) for y in yuz[i : i + 32]])
+        g = ((g.astype(np.float32) / 255 - ort_) / sapma).transpose(0, 3, 1, 2)
+        skor, e = oturum.run(None, {"yuz": g})
+        e = e[:, 0] if e.ndim == 3 else e
+        vek[i : i + 32] = e
+        olas[i : i + 32] = np.exp(skor - skor.max(1, keepdims=True)) / np.exp(skor - skor.max(1, keepdims=True)).sum(1, keepdims=True)
+    return vek, olas
+
+
+def main() -> None:
 
     a = argparse.ArgumentParser()
     a.add_argument("--veri", type=Path, default=Path("/kaggle/input"))
@@ -106,21 +129,12 @@ def main() -> None:
 
     model_yolu(KOK / "modeller")  # işçiler başlamadan bir kez indirilir; aynı anda indirince dosya adları çakışıyor
     model = a.model or next(a.veri.rglob("duygu_clip_vit_kdef.onnx"))
-    ayar = json.loads(model.with_suffix(".json").read_text())
-    oturum = ort.InferenceSession(str(vektor_modeli(model, Path("/tmp/vektor.onnx"))), ort.SessionOptions(), providers=["CPUExecutionProvider"])
-    ort_, sapma = np.array(ayar["ortalama"], np.float32), np.array(ayar["sapma"], np.float32)
+    oturum, ayar = vektor_oturumu(model, Path("/tmp/vektor.onnx"))
     v = [x for x in videolar(a.veri) if not (a.cikti / f"kat{x['kat']}_kisi{x['kisi']}_durum{x['durum']}.npz").exists()]
     print(len(v), "video", flush=True)
     with Pool(a.isci) as h:
         for n, (x, t, yuz) in enumerate(h.imap_unordered(yuzler, v), 1):
-            vek, olas = np.zeros((len(yuz), 768), np.float16), np.zeros((len(yuz), 7), np.float16)
-            for i in range(0, len(yuz), 32):
-                g = np.stack([cv2.resize(cv2.cvtColor(y, cv2.COLOR_BGR2RGB), (ayar["boyut"],) * 2, interpolation=cv2.INTER_LINEAR) for y in yuz[i : i + 32]])
-                g = ((g.astype(np.float32) / 255 - ort_) / sapma).transpose(0, 3, 1, 2)
-                skor, e = oturum.run(None, {"yuz": g})
-                e = e[:, 0] if e.ndim == 3 else e
-                vek[i : i + 32] = e
-                olas[i : i + 32] = np.exp(skor - skor.max(1, keepdims=True)) / np.exp(skor - skor.max(1, keepdims=True)).sum(1, keepdims=True)
+            vek, olas = vektor_hesapla(oturum, ayar, yuz)
             np.savez_compressed(a.cikti / f"kat{x['kat']}_kisi{x['kisi']}_durum{x['durum']}.npz", t=t, vektor=vek, olasilik=olas)
             print(f"[{n}/{len(v)}] {Path(x['yol']).parent.name}/{Path(x['yol']).name}: {len(t)} yüz", flush=True)
     os.remove("/tmp/vektor.onnx")

@@ -346,6 +346,30 @@ insanlar bile üç sınıfta %60'ın altında kalmış. %95+ bildiren çalışma
   hiçbiri. Dış katlarda sonuç değişmedi: ROC-AUC 0,820 → 0,817 (fark %95 aralığı −0,009 / +0,002), doğruluk 0,739 → 0,737.
   Bütün kişilerle yapılan seçim de hiçbirini almadı; canlı model aynı kaldı. Saniyede 15 karede bir kırpma 2–6 kareye düşüyor,
   hız ölçümü bu çözünürlükte kaba kalıyor; yavaş değişim (tek başına AUC 0,777) ise mevcut göz açıklığı sapmasıyla aynı bilgiyi taşıyor.
+- **Yüzün tamamından vektör (transfer öğrenme) denendi, canlıya alınmadı** (`yorgunluk/derin_oznitelik.py`, `derin_degerlendir.py`,
+  `derin_esik.py`, 27 Aralık). Göz ölçümleri yüzün birkaç noktasına bakar; canlıdaki ifade modeli (CLIP ViT-B/16 + KDEF) ise yüzün
+  tamamından 768 sayılık bir vektör çıkarır. RLDD'nin 145 videosunda saniyede bir hizalı yüz okundu (Kaggle, 12 saat). Pencerenin vektörü
+  ve kişinin normalinden farkı → ölçekleme → PCA (32) → lojistik regresyon. Dört aday iç içe sınandı; her dış katta yalnızca eğitim
+  kişileriyle seçim yapıldı ve dört katın dördünde "mevcut model + yüz vektörü, olasılık ortalaması" seçildi.
+
+  | Model | Doğruluk | ROC-AUC | 1 dk ROC-AUC |
+  |---|---|---|---|
+  | Mevcut (göz ve baş ölçümleri) | 0,739 | 0,820 | 0,834 |
+  | Yalnız yüz vektörü | 0,735 | 0,817 | 0,826 |
+  | Mevcut ölçümler + 7 ifade olasılığı | 0,746 | 0,829 | 0,842 |
+  | Mevcut + yüz vektörü (iç döngüde seçilen) | 0,760 | 0,847 | 0,859 |
+
+  RLDD'de AUC farkı +0,027 (kişiler yeniden örneklenerek %95 aralık −0,004 / +0,062). Ama canlıya almadan önce eşik sınaması
+  DAiSEE'nin aynı 98 kişisinde, yüz vektörleri de hesaplanarak tekrarlandı. Kural sonuçlardan önce yazıldı: yanlış alarmlar eski modelin
+  0,65 eşiğindekileri aşmayacak, bu eşikte eski modelden daha çok uykulu yakalanacak.
+
+  | Eşik | Eski: yakalanan / RLDD yanlış alarm / DAiSEE | Yüz vektörlü: yakalanan / RLDD yanlış alarm / DAiSEE |
+  |---|---|---|
+  | 0,65 | %56 / %7 / %6 | %58 / %7 / **%10** |
+  | 0,70 | %52 / %4 / %3 | %53 / %5 / %6 |
+
+  Yüz vektörü yeni ortamda ilgili kişilere daha sık "uykulu" diyor: vektör uykuyla birlikte RLDD'nin çekim koşullarını da öğrenmiş.
+  Aynı yanlış alarm düzeyinde (0,70) eski modelden az uykulu yakalıyor (%53 / %56). Canlı model değişmedi.
 - **Üç sınıf** (5.552 pencere): doğruluk 0,457, şans 0,333. "Az dikkatli" sınıfı iki uçla da karışıyor; bu yüzden ana
   problem uyanık/uykulu olarak kaldı.
 

@@ -53,6 +53,8 @@ python dikkat/olcum.py --cikti veri/daisee
 
 CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.ipynb`](kaggle/duygu_derin.ipynb); RAF-DB + KDEF eğitimi: [`kaggle/duygu_kdef.ipynb`](kaggle/duygu_kdef.ipynb); ExpW yüzleri eklenerek: [`kaggle/duygu_expw.ipynb`](kaggle/duygu_expw.ipynb). Poz verilmiş yüzlerde dış test: `python duygu/kdef_test.py --modeller clip_vit_l clip_vit_l_kdef+clip_vit_kdef clip_vit_l_kdef+clip_vit_l_kdef_expw+clip_vit_kdef`.
 
+Yorgunluk için yüz vektörü denemesi (canlıya alınmadı, gerekçesi `docs/PLAN.md`'de): vektörler Kaggle'da çıkarılır, [`kaggle/yorgunluk_derin.ipynb`](kaggle/yorgunluk_derin.ipynb); sonra `python yorgunluk/derin_degerlendir.py --olcum veri/rldd_olcum --derin veri/rldd_derin` ve `python yorgunluk/derin_esik.py --olcum veri/rldd_olcum --derin veri/rldd_derin`.
+
 ## Canlı kamera
 
 ```bash
