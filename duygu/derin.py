@@ -6,6 +6,7 @@ GPU gerektirir (Kaggle).
     python duygu/derin.py --modeller clip_vit swin convnext_base --cikti /kaggle/working/b
     python duygu/derin.py --modeller clip_vit_l --epoch-ince 15 --cikti /kaggle/working/l   # T4'te yaklaşık 2 saat
     python duygu/derin.py --modeller clip_vit_l --kdef --epoch-ince 15 --cikti /kaggle/working/k   # RAF-DB + KDEF (duygu/kdef.py)
+    python duygu/derin.py --modeller clip_vit_l --kdef --expw --epoch-bas 1 --epoch-ince 8 --cikti /kaggle/working/e   # + ExpW eğitimde
 
 - Transfer iki aşamalıdır: önce yalnızca son katman, sonra tüm ağ düşük öğrenme oranıyla eğitilir.
 - Büyük ağlarda (ConvNeXt-Base, Swin, ViT) alt katmanlar daha düşük hızla eğitilir (katman bazlı azalma): ön eğitimde öğrenilen
@@ -13,6 +14,7 @@ GPU gerektirir (Kaggle).
 - En iyi epoch doğrulama macro-F1'ine göre seçilir (early stopping). Test kümesine her model için bir kez bakılır.
 - --kdef: eğitime KDEF'in 40 kişisi, doğrulamaya 10 kişisi eklenir; model adı "<ağ>_kdef" olur. En iyi epoch RAF-DB ve KDEF
   doğrulamasının birlikte macro-F1'ine göre seçilir. Test iki ayrı kümede raporlanır: RAF-DB testi ve KDEF'in 20 test kişisi.
+- --expw: ExpW'den seçilen yüzler yalnızca eğitime eklenir (duygu/expw.py); model adına "_expw" eklenir.
 - Veri artırma yalnızca gerçek fotoğrafın çevrilmesi, hafif döndürülmesi, kırpılması ve ışığının değişmesidir.
   Görüntü üretme, MixUp ve SMOTE yoktur; dengesizlik sınıf ağırlığıyla ele alınır.
 """
@@ -105,7 +107,7 @@ def tahmin(ag, yukleyici, cihaz) -> tuple[np.ndarray, np.ndarray]:
 
 def egit(ag_adi: str, d: pd.DataFrame, a, cihaz) -> dict:
     torch.manual_seed(TOHUM)
-    ad = ag_adi + ("_kdef" if a.kdef else "")
+    ad = ag_adi + ("_kdef" if a.kdef else "") + ("_expw" if a.expw else "")
     timm_adi, boyut, batch, *ayar = AGLAR[ag_adi]
     hiz_ince, azalma = ayar if ayar else (a.hiz_ince, None)
     ag = (KucukCNN() if timm_adi is None else timm.create_model(timm_adi, pretrained=not a.deneme, num_classes=7, drop_rate=0.3)).to(cihaz)
@@ -193,6 +195,7 @@ def main() -> None:
     a.add_argument("--isci", type=int, default=4)
     a.add_argument("--deneme", action="store_true", help="kod sınaması: 40'ar görüntü, 1 epoch, ön eğitim yok")
     a.add_argument("--kdef", action="store_true", help="KDEF'i eğitime ve doğrulamaya ekle, ayrıca test et (duygu/kdef.py)")
+    a.add_argument("--expw", action="store_true", help="ExpW'yi yalnızca eğitime ekle (önce duygu/expw.py ile hazırlanmalı)")
     a = a.parse_args()
     a.cikti.mkdir(parents=True, exist_ok=True)
     d = liste().assign(kaynak="raf")
@@ -200,6 +203,12 @@ def main() -> None:
         from kdef import liste as kdef_liste
 
         d = pd.concat([d, kdef_liste().drop(columns="kisi").assign(kaynak="kdef")], ignore_index=True)
+    if a.expw:
+        from expw import liste as expw_liste
+
+        e = expw_liste()
+        assert len(e), "ExpW hazır değil: önce duygu/expw.py"
+        d = pd.concat([d, e.assign(kaynak="expw")], ignore_index=True)
     if a.deneme:
         d = d.groupby(["kaynak", "kume", "sinif"]).head(6)
         a.epoch_cnn = a.epoch_bas = a.epoch_ince = 1
