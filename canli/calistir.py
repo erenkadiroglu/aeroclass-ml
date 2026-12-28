@@ -541,6 +541,7 @@ def main() -> None:
                 print(f"Sınıf durumu başlatılamadı: {e}", flush=True)
             if panel and sinif:
                 panel.sinif = lambda: sinif.son
+                panel.senaryo_goster = sinif.senaryo_goster
         else:
             print(f"Sınıf durumu modelleri yok ({MODEL_YOLU}); klima, sensör ve genel durum tahmini kapalı.", flush=True)
     no, t, zaman = 0, 0.0, deque(maxlen=30)

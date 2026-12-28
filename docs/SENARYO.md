@@ -69,6 +69,13 @@ Bu seçim klimada önemlidir. Klima modelinin eğitildiği derslikte klima çoğ
 %0,3, 25 kişide %18, 31 kişide %50. Sunumda kamerada birkaç kişi varsa klima büyük olasılıkla "kapalı", genel durum "Boş…"
 çıkar. Dolu sınıfı göstermek için "senaryodan" seçin ve izleyenlere bunu söyleyin.
 
+### Telefonda
+
+Program `--aeroclass` ile çalışıyorsa panelde ekranda duran an AeroClass uygulamasına da gider: **Analiz** ekranındaki
+sınıf durumu kartında ve **Kamera analizi** ekranında canlı görüntünün altında, "Senaryo" etiketiyle görünür (uygulama
+1.12.0 ve sonrası). Ek bölümlerin sonuçları da (en çok 6) karta eklenir. Sınıfta gerçek sensörler çalışıyorsa telefonda
+senaryo değil, onların sonucu görünür. `panel_ac.py` telefona bir şey göndermez.
+
 ### Modellerin doğru okuması için
 
 - **Klima, sensör arızası, genel durum:** ilk sonuç 1 saat sonra çıkar, çünkü modeller son 1 saate bakar. Senaryo en az 1,5–2 saat sürmeli ve hafta içi 08.00–18.00 arasında geçmeli.

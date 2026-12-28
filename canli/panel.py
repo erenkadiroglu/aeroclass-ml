@@ -74,6 +74,7 @@ class Panel:
     def __init__(self, durumlar: list[str], ifadeler: list[str], modeller: dict[str, str], port: int = 8765, kamera: bool = True) -> None:
         self.sabit = {"kamera": kamera, "durumlar": durumlar, "ifadeler": ifadeler, "modeller": modeller}
         self.sinif = lambda: None  # sensörlerden klima, sensör arızası ve genel durum (sinif_servis.py); servis yoksa boş
+        self.senaryo_goster = lambda _senaryo, _an: "kapali"  # senaryonun o anını mobil uygulamaya gönderir (sinif_servis.py)
         self.kilit, self.yeni = threading.Lock(), threading.Condition()
         self.kare: np.ndarray | None = None
         self.no, self.bilgi, self.kod = 0, {}, (0, b"")
@@ -167,6 +168,13 @@ class Panel:
             if u.path == "/senaryolar":
                 q = parse_qs(u.query)
                 return self._json(i, senaryolar(q.get("dosya", [""])[0], None if q.get("kisi") == ["senaryo"] else self.kamera_ozeti()))
+            if u.path == "/senaryo-an":  # paneldeki an telefonda da görünsün; yalnızca panelin kendisi isteyebilir
+                if i.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+                    return self._gonder(i, 403, "text/plain", b"")
+                q = {k: v[0] for k, v in parse_qs(u.query).items()}
+                s = senaryolar(q.get("dosya", ""), None if q.get("kisi") == "senaryo" else self.kamera_ozeti()) if q.get("dosya") else None
+                an = next((a for a in s.get("anlar", []) if str(a["dk"]) == q.get("dk")), None) if s else None
+                return self._json(i, {"telefon": self.senaryo_goster(s, an) if an else "kapali"})
             yol = (ARAYUZ / (u.path.lstrip("/") or "index.html")).resolve()
             if ARAYUZ not in yol.parents or yol.suffix not in TUR or not yol.is_file():
                 return self._gonder(i, 404, "text/plain", b"")

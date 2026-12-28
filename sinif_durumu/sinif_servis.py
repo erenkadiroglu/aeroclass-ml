@@ -33,6 +33,7 @@ from sinif_model import MODEL_YOLU, Modeller, sinif_durumu
 from sinif_takip import ADIM_SAYISI, ADIM_SN, KALIBRE_KALICI, SAKLA_SN, YEDEKLER, Takip
 
 YAYIN_SN, HAVA_SN = 30, 900
+SENARYO_SN = 120  # panelden bu süre haber gelmezse senaryo telefondan kalkar
 KALIBRASYON = KOK / "veri" / "canli" / "sinif_kalibrasyon.json"
 GENEL_ANAHTAR = {
     "Dolu, hızla ısınan": "full_warming",
@@ -111,6 +112,23 @@ def mesaj(m: Modeller, takip: Takip, simdi: float) -> dict:
     return r
 
 
+def senaryo_mesaji(s: dict, an: dict, simdi: float) -> dict:
+    """Paneldeki senaryo anının uygulamaya giden hâli (senaryo/yorumla.py sonucu). `scenario` alanı, uygulamada bunun ölçüm
+    değil senaryo olduğunu yazdırır. Çalışmayan modelin alanı gönderilmez."""
+    r = {"v": 1, "ts": int(simdi), "scenario": {"name": s["ad"][:60], "time": f"{an['dk'] // 60:02d}:{an['dk'] % 60:02d}", "live": bool(s.get("kamera"))}}
+    for alan, ad, n in (("people", "kisi", 0), ("temp", "sicaklik", 1), ("hum", "nem", 0), ("outTemp", "dis_sicaklik", 1), ("co2", "co2", 0), ("sensorPeople", "kisi_tahmin", 0)):
+        if an.get(ad) is not None:
+            r[alan] = round(an[ad], n) if n else round(an[ad])
+    if a := an.get("ariza"):
+        r["sensor"] = {"ok": True} if a == "saglam" else {"ok": False, "fault": ARIZA_ANAHTAR[a]}
+    if an.get("klima"):
+        r |= {"ac": {"state": KLIMA_ANAHTAR[an["klima"]], "p": round(an["klima_p"], 2)}, "room": GENEL_ANAHTAR[an["genel"]]}
+    ek = [[k.replace("_", " ")[:40], (f"{v:.4g}".replace(".", ",") if isinstance(v, float) else str(v))[:120]] for k, v in an.get("ek", {}).items() if v is not None]
+    if ek:
+        r["extra"] = ek[:6]
+    return r | {"ready": any(k in r for k in ("sensor", "ac", "sensorPeople", "extra"))}
+
+
 class SinifServisi:
     def __init__(self, ayar: Ayarlar, model_yolu: Path = MODEL_YOLU, kalibrasyon: Path = KALIBRASYON) -> None:
         import paho.mqtt.client as mqtt
@@ -122,6 +140,8 @@ class SinifServisi:
         self.konum = konum_oku(ayar.konum)
         self.kilit, self.dur = threading.Lock(), threading.Event()
         self.son: dict | None = None
+        self.senaryo: tuple[float, dict, dict] | None = None  # (son haber, senaryo, an)
+        self.son_giden: dict = {}
         self.konu, self.durum_konusu = f"{ayar.kok}/roomstate", f"{ayar.kok}/status/roomstate"
         n = gecmis_yukle(self.takip, ayar.kayit, time.time()) if ayar.kayit else 0
         print(f"Sınıf durumu: {n} geçmiş ölçüm okundu" if n else "Sınıf durumu: geçmiş ölçüm yok; ilk sonuç yaklaşık 70 dakikalık sensör verisinden sonra gelir", flush=True)
@@ -188,8 +208,25 @@ class SinifServisi:
             self.son = mesaj(self.model, self.takip, simdi or time.time())
         return self.son
 
+    def senaryo_goster(self, s: dict, an: dict) -> str:
+        """Panelde açık olan senaryo anını uygulamaya gönderir. Gerçek sensörlerin sonucu varsa senaryo gönderilmez.
+
+        Dönen: "gidiyor", "sensor" (telefonda gerçek ölçüm var) ya da "baglanti" (broker'a ulaşılamıyor)."""
+        self.senaryo = (time.time(), s, an)
+        if self.son and self.son["ready"]:
+            return "sensor"
+        if not self.c.is_connected():
+            return "baglanti"
+        if {k: v for k, v in senaryo_mesaji(s, an, 0).items() if k != "ts"} != self.son_giden:
+            self.yayimla()
+        return "gidiyor"
+
     def yayimla(self) -> None:
-        self.c.publish(self.konu, json.dumps(self.hesapla(), separators=(",", ":")))
+        simdi, m = time.time(), self.hesapla()
+        if not m["ready"] and self.senaryo and simdi - self.senaryo[0] < SENARYO_SN:
+            m = senaryo_mesaji(*self.senaryo[1:], simdi)
+        self.son_giden = {k: v for k, v in m.items() if k != "ts"}
+        self.c.publish(self.konu, json.dumps(m, ensure_ascii=False, separators=(",", ":")))
 
     def _yayin_dongusu(self) -> None:
         while not self.dur.wait(YAYIN_SN):

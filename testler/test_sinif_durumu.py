@@ -183,6 +183,20 @@ def test_mqtt(tmp_path, monkeypatch):
         dinle.publish("aeroclass/sinif-101/occupancy", json.dumps({"v": 1, "count": 17}))
         bekle(lambda: gelen[konu][-1].get("people") == 17)
         assert gelen[konu][-1]["ready"] and gelen[konu][-1]["outTemp"] == 6.0
+        # Gerçek sensör sonucu varken senaryo gönderilmez; yokken gider ve "scenario" alanını taşır.
+        sen = {"ad": "Dolu sınıf", "kamera": True}
+        an = {"dk": 840, "kisi": 4.0, "sicaklik": 25.44, "ariza": "saglam", "klima": "acik", "klima_p": 0.9, "genel": "Dolu, ılık gün", "ek": {"oneri": "Pencereyi açın"}}
+        assert servis.senaryo_goster(sen, an) == "sensor" and "scenario" not in gelen[konu][-1]
+        with servis.kilit:
+            servis.takip = Takip()
+        servis.hesapla()
+        assert servis.senaryo_goster(sen, an) == "gidiyor"
+        bekle(lambda: "scenario" in gelen[konu][-1])
+        g = gelen[konu][-1]
+        assert g["scenario"] == {"name": "Dolu sınıf", "time": "14:00", "live": True} and g["ready"] and g["people"] == 4 and g["temp"] == 25.4
+        assert g["ac"]["state"] == "on" and g["room"] == "full_mild" and g["extra"] == [["oneri", "Pencereyi açın"]]
+        monkeypatch.setattr(ss, "SENARYO_SN", 0)  # panel kapandı: senaryo telefonda kalmaz
+        bekle(lambda: "scenario" not in gelen[konu][-1])
         servis.kapat()
         servis = None
         bekle(lambda: gelen[durum][-1] == {"online": False})
@@ -193,3 +207,11 @@ def test_mqtt(tmp_path, monkeypatch):
         dinle.loop_stop()
         broker.terminate()
         broker.wait(5)
+
+
+def test_senaryo_mesaji_eksik_modeller():
+    s = {"ad": "x" * 99, "kamera": False}
+    b = ss.senaryo_mesaji(s, {"dk": 545, "ariza": None, "klima": None, "ek": {}}, PZT)
+    assert not b["ready"] and b["scenario"] == {"name": "x" * 60, "time": "09:05", "live": False} and "sensor" not in b
+    b = ss.senaryo_mesaji(s, {"dk": 600, "ariza": "uyumsuz", "klima": None, "kisi_tahmin": 11.0}, PZT)
+    assert b["ready"] and b["sensor"] == {"ok": False, "fault": "mismatch"} and b["sensorPeople"] == 11 and "ac" not in b

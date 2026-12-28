@@ -128,6 +128,7 @@ python canli/calistir.py --aeroclass D:\AeroClass-main\vision\.env
   (port 8091), her açılışta değişen bir anahtarla çeker. Adres kendiliğinden kameranın ağından seçilir; servisin
   `.env`'inde `PREVIEW_URL` yazılıysa o bilgisayar adresi kullanılır. İlk çalıştırmada Windows Güvenlik Duvarı sorarsa "Özel ağlar"a izin verilir.
   Görüntü göndermemek için `--aeroclass-port 0`.
+- Panelde açık olan ortam senaryosunun sonucu da uygulamada "Senaryo" etiketiyle görünür (uygulama 1.12.0 ve sonrası).
 - Biçim AeroClass deposunda `docs/MQTT_SOZLESMESI.md` ("Kamera analizi"); kod `canli/aeroclass.py`.
 
 ### Sınıf durumu (sensörlerden)

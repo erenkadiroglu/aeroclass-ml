@@ -69,3 +69,16 @@ def test_kamera_ozeti_ve_senaryo(panel):
     assert json.loads(iste(panel, "/senaryolar?dosya=../README.md")[1]) is None
     panel.gecmis[-1]["z"] -= 60
     assert panel.kamera_ozeti() is None  # kamera durdu: eski sayı kullanılmaz
+
+
+def test_senaryo_ani_telefona(panel):
+    ad, giden = "02_bos_sinif.csv", []
+    assert json.loads(iste(panel, f"/senaryo-an?dosya={ad}&kisi=senaryo&dk=600")[1]) == {"telefon": "kapali"}
+    panel.senaryo_goster = lambda s, an: giden.append((s["dosya"], an["dk"])) or "gidiyor"
+    assert json.loads(iste(panel, f"/senaryo-an?dosya={ad}&kisi=senaryo&dk=600")[1]) == {"telefon": "gidiyor"}
+    for u in (f"/senaryo-an?dosya={ad}&dk=601", "/senaryo-an?dosya=yok.csv&dk=600", "/senaryo-an"):
+        assert json.loads(iste(panel, u)[1]) == {"telefon": "kapali"}
+    assert giden == [(ad, 600)]
+    c = http.client.HTTPConnection(panel.adres.removeprefix("http://"), timeout=5)
+    c.request("GET", f"/senaryo-an?dosya={ad}&dk=600", headers={"Sec-Fetch-Site": "cross-site"})
+    assert c.getresponse().status == 403

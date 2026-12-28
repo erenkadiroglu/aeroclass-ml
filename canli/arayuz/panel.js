@@ -325,8 +325,22 @@ async function senSec(yeni) {
   $("#sen-uyari").innerHTML = liste("Dikkat", senaryo.uyari) + liste("Bu senaryoda çalışmayan modeller", senaryo.eksik);
   senCiz();
 }
+/* Ekrandaki an mobil uygulamaya da gider; kaydırırken her adım değil, duraksanan an gönderilir. */
+const TELEFON = { gidiyor: "Telefonda da bu an görünüyor.", sensor: "Sınıfta gerçek sensör var: telefonda senaryo değil, sensörlerin sonucu görünüyor.", baglanti: "Telefona gönderilemiyor: internet ya da MQTT bağlantısı yok." };
+let senBildirim = null, senGiden = "";
+function senBildir(zorla) {
+  if (!sabit.kamera || !senaryo?.anlar) return;
+  const u = `/senaryo-an?dosya=${encodeURIComponent(senAd)}&kisi=${$(".sen-kaynak").value}&dk=${senaryo.anlar[senAn].dk}`, anahtar = u + JSON.stringify(senaryo.anlar[senAn]);
+  if (!zorla && anahtar === senGiden) return;
+  senGiden = anahtar;
+  clearTimeout(senBildirim);
+  senBildirim = setTimeout(async () => {
+    try { $("#ortam-telefon").textContent = TELEFON[(await json(u)).telefon] ?? ""; } catch { senGiden = ""; }
+  }, 200);
+}
 function senCiz() {
   if (!senaryo?.anlar) return;
+  senBildir();
   const A = senaryo.anlar, su = A[senAn], var_ = (k) => A.some((a) => a[k] != null);
   const yorum = su.yorum || (su.dk - A[0].dk < 60 ? "Modeller karar için önce senaryonun ilk 1 saatini bekliyor." : "Bu an için yeterli ölçüm yok.");
   const ekler = Object.entries(su.ek).filter(([, v]) => v != null).map(([k, v]) => [buyut(k.replaceAll("_", " ")), typeof v === "number" ? v.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) : v]);
@@ -434,6 +448,7 @@ async function baslat() {
     ac("senaryo");
   }
   senaryoAl(); setInterval(senaryoAl, 3000);
+  setInterval(() => senBildir(true), 15000);
   new ResizeObserver(() => { if (!$("#canli").hidden) zamanCiz(); if (!$("#sensor").hidden) sensorCiz(); if (!$("#sinif").hidden) klimaCiz(); if (!$("#senaryo").hidden) senCiz(); }).observe(document.body);
   Promise.all([json("/sonuclar"), json("/sabit")]).then(([s, b]) => { sabit.modeller = b.modeller; modelCiz(s); }); // canlıda kullanılan YOLO işaretlensin
   sensor = await json("/sensor");
