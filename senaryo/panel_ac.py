@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -29,7 +29,8 @@ def main() -> None:
     if not a.acma:
         webbrowser.open(panel.adres)
     try:
-        threading.Event().wait()
+        while True:
+            time.sleep(0.5)  # Windows'ta süresiz Event.wait() Ctrl+C'yi duymuyor
     except KeyboardInterrupt:
         panel.kapat()
 
