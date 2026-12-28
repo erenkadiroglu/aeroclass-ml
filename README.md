@@ -59,6 +59,22 @@ CNN ve transfer eğitimi GPU ister ve Kaggle'da yapılır: [`kaggle/duygu_derin.
 
 Yorgunluk için yüz vektörü denemesi (canlıya alınmadı, gerekçesi `docs/PLAN.md`'de): vektörler Kaggle'da çıkarılır, [`kaggle/yorgunluk_derin.ipynb`](kaggle/yorgunluk_derin.ipynb); sonra `python yorgunluk/derin_degerlendir.py --olcum veri/rldd_olcum --derin veri/rldd_derin` ve `python yorgunluk/derin_esik.py --olcum veri/rldd_olcum --derin veri/rldd_derin`.
 
+## Sunum: canlı kamera + ortam senaryosu
+
+İnsanlar canlı kameradan, sınıfın ortamı `senaryolar/` klasöründeki dosyalardan gelir. Kamera programı açıkken senaryo
+**Canlı** sekmesinde görüntünün altında görünür; modeller ortamı, kameranın saydığı kişiyle birlikte yorumlar. Kamerasız
+hazırlık için yeterli kurulum ve komut:
+
+```bash
+pip install -r requirements-senaryo.txt
+```
+```bash
+python senaryo/panel_ac.py
+```
+
+Senaryo yazma ve yeni bölüm (`senaryo/ek_*.py`) ekleme: [docs/SENARYO.md](docs/SENARYO.md). Senaryolar elle yazılan
+girdilerdir; eğitime ve başarı ölçümüne katılmaz.
+
 ## Canlı kamera
 
 ```bash
@@ -81,6 +97,7 @@ python canli/sistem_testi.py degerlendir veri/sistem_testi/kisi1_*.mp4
 Sonuçlar tarayıcıda kendiliğinden açılan panelde görünür (`http://127.0.0.1:8765`). Panel yalnızca bu bilgisayardan açılır ve internet istemez:
 
 - **Canlı:** görüntü, kişi başına durum ve nedeni, sınıf özeti, yüz ifadeleri ve ders boyunca değişim. "Yüzleri gizle" düğmesi yüzleri mozaikler.
+- **Senaryolar:** sınıf ortamı senaryosu, modellerin yorumu, uyarılar ve çalışmayan modellerin nedeni.
 - **Sensörden kişi sayısı:** test günlerinde kamera sayımı ile sensör tahmini.
 - **Modeller:** bütün modellerin sonuçları, `sonuclar/` klasöründen okunur.
 

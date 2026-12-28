@@ -1,0 +1,11 @@
+model,sutun,en_az,en_cok
+"Klima, sıcaklık sensörü ve genel durum",sicaklik,16.0,27.0
+"Klima, sıcaklık sensörü ve genel durum",nem,36.0,77.0
+"Klima, sıcaklık sensörü ve genel durum",dis_sicaklik,-2.0,27.0
+"Klima, sıcaklık sensörü ve genel durum",dis_nem,35.0,100.0
+"Klima, sıcaklık sensörü ve genel durum",kisi,0.0,31.0
+Sensörden kişi sayısı,co2,406.0,1208.0
+Sensörden kişi sayısı,sicaklik,15.0,29.0
+Sensörden kişi sayısı,nem,22.0,76.0
+Sensörden kişi sayısı,isik,0.0,2065.0
+Sensörden kişi sayısı,havalandirma,0.0,100.0

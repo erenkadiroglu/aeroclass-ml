@@ -1,0 +1,8 @@
+# Kamerasız senaryo paneli için yeterli (senaryo/panel_ac.py). Kamerayla birlikte: requirements.txt.
+# Model dosyaları bu scikit-learn sürümüyle kaydedildi.
+numpy
+pandas
+openpyxl
+scikit-learn==1.10.0
+joblib
+opencv-python

@@ -3,6 +3,7 @@
 import http.client
 import json
 import sys
+import time
 from pathlib import Path
 
 import cv2
@@ -55,3 +56,16 @@ def test_sinif_durumu(panel):
     assert {s["klima"] for s in g} == {0, 1} and all(0 <= s["olasilik"] <= 1 for s in g)
     s = json.loads(iste(panel, "/sonuclar")[1])
     assert s["klima"] and s["ariza"]
+
+
+def test_kamera_ozeti_ve_senaryo(panel):
+    assert panel.kamera_ozeti() is None  # kamera henüz ölçmedi
+    panel.gecmis.append({"z": time.time(), "kisi": 4, "durum": [0.5, 0.25, 0.25], "yorgun": 0.3})
+    assert panel.kamera_ozeti() == {"kisi": 4, "kamera_odaklanmis": 0.5, "kamera_dikkati_daginik": 0.25, "kamera_uykulu": 0.25, "kamera_yorgunluk": 0.3}
+    ad = json.loads(iste(panel, "/senaryolar")[1])[0]["dosya"]
+    if "anlar" in (s := json.loads(iste(panel, f"/senaryolar?dosya={ad}")[1])) and "kisi" in s["girdiler"]:
+        assert {a["kisi"] for a in s["anlar"]} == {4}
+        assert {a["kisi"] for a in json.loads(iste(panel, f"/senaryolar?dosya={ad}&kisi=senaryo")[1])["anlar"]} != {4}
+    assert json.loads(iste(panel, "/senaryolar?dosya=../README.md")[1]) is None
+    panel.gecmis[-1]["z"] -= 60
+    assert panel.kamera_ozeti() is None  # kamera durdu: eski sayı kullanılmaz

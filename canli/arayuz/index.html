@@ -11,6 +11,7 @@
   <h1>AeroClass</h1>
   <nav role="tablist" aria-label="Bölümler">
     <button role="tab" id="s-canli" aria-controls="canli" aria-selected="true">Canlı</button>
+    <button role="tab" id="s-senaryo" aria-controls="senaryo" aria-selected="false">Senaryolar</button>
     <button role="tab" id="s-sensor" aria-controls="sensor" aria-selected="false">Sensörden kişi sayısı</button>
     <button role="tab" id="s-sinif" aria-controls="sinif" aria-selected="false">Klima ve sınıf durumu</button>
     <button role="tab" id="s-modeller" aria-controls="modeller" aria-selected="false">Modeller</button>
@@ -46,6 +47,19 @@
     <section><h2>Yüz ifadeleri</h2><div id="ifadeler" class="satirlar ince"></div></section>
   </aside>
 
+  <section class="ortam" id="ortam" hidden>
+    <div class="ortam-ust">
+      <h2>Sınıf ortamı (senaryo)</h2>
+      <select class="sec-senaryo" aria-label="Ortam senaryosu"></select>
+      <select class="sen-kaynak" aria-label="Kişi sayısı nereden alınsın?"><option value="kamera">Kişi sayısı: kameradan</option><option value="senaryo">Kişi sayısı: senaryodan</option></select>
+      <button class="sen-oynat" aria-pressed="false">Oynat</button>
+      <input class="sen-kaydir" type="range" min="0" max="0" value="0" aria-label="Senaryonun saati">
+      <b class="sen-saat">00:00</b>
+    </div>
+    <p class="sen-yorum"></p>
+    <p id="ortam-olcum"></p>
+  </section>
+
   <section class="akis">
     <div class="bas">
       <h2>Ders boyunca durum</h2>
@@ -54,6 +68,28 @@
     <svg id="zaman" role="img" aria-label="Zaman içinde durum oranları"></svg>
   </section>
   <p class="dip" id="sistem"></p>
+</main>
+
+<main id="senaryo" role="tabpanel" aria-labelledby="s-senaryo" hidden>
+  <section class="giris">
+    <h2>Modeller bu sınıfı nasıl yorumluyor?</h2>
+    <p>Sınıfın ortamı (sıcaklık, nem, CO₂, dış hava) hazırlanmış bir senaryodan gelir; canlı ölçüm değildir ve modeller onunla eğitilmez. Kamera açıkken kişi sayısı canlı görüntüden alınır.</p>
+    <div class="alanlar"><label>Senaryo<select class="sec-senaryo"></select></label><label id="sen-kaynak-k" hidden>Kişi sayısı<select class="sen-kaynak"><option value="kamera">Canlı kameradan</option><option value="senaryo">Senaryodan</option></select></label></div>
+    <p id="sen-aciklama"></p>
+  </section>
+  <div id="sen-govde" hidden>
+    <section class="yorum" aria-live="polite"><b class="sen-saat">00:00</b><div><p class="sen-yorum"></p><p id="sen-not"></p></div></section>
+    <section class="grafik">
+      <svg id="sen-cizim" role="img" aria-label="Senaryo boyunca kişi sayısı ve modellerin kararları"></svg>
+      <p id="sen-renk"></p>
+      <div class="oynat"><button class="sen-oynat" aria-pressed="false">Oynat</button><input class="sen-kaydir" type="range" min="0" max="0" value="0" aria-label="Senaryonun saati"></div>
+    </section>
+    <div class="ikisutun">
+      <section><h3>Modellere verilen</h3><dl id="sen-girdi"></dl></section>
+      <section><h3>Modellerin söylediği</h3><dl id="sen-sonuc"></dl></section>
+    </div>
+    <section id="sen-uyari"></section>
+  </div>
 </main>
 
 <main id="sensor" role="tabpanel" aria-labelledby="s-sensor" hidden>

@@ -21,8 +21,9 @@ function ac(id) {
   }
   history.replaceState(null, "", "#/" + id);
   if (id === "sensor") sensorCiz();
-  if (id === "canli") zamanCiz();
+  if (id === "canli") { zamanCiz(); senaryoAl(); }
   if (id === "sinif") { klimaCiz(); sinifAl(); }
+  if (id === "senaryo") { senCiz(); senaryoAl(); }
 }
 sekmeler.forEach((s, i) => {
   s.onclick = () => ac(s.getAttribute("aria-controls"));
@@ -285,6 +286,108 @@ $("#koynat").onclick = () => {
   koynuyor = setInterval(() => { k.value = +k.value + 1; klimaCiz(); if (+k.value >= +k.max) kdurdur(); }, 250);
 };
 
+/* Sınıf ortamı senaryoları: ortam senaryodan, insanlar canlı kameradan. Canlı ve Senaryolar sekmeleri aynı anı gösterir. */
+const GIRDI = { kisi: ["Kişi sayısı", "kişi", 0], sicaklik: ["Sınıf sıcaklığı", "°C", 1], sicaklik_orta: ["Orta sensör", "°C", 1], sicaklik_sag: ["Sağ sensör", "°C", 1], nem: ["Nem", "%", 0], dis_sicaklik: ["Dış sıcaklık", "°C", 1], dis_nem: ["Dış nem", "%", 0], co2: ["CO₂", "ppm", 0], isik: ["Işık", "lüks", 0], havalandirma: ["Havalandırma açıklığı", "%", 0] };
+const KLIMA_SOZ = { acik: "Açık", kapali: "Kapalı", kararsiz: "Kararsız" };
+const ARIZA_SOZ = { saglam: "Sağlam", sicrama: "Arızalı: ani sıçrama", sabit: "Arızalı: 1 saattir aynı değer", uyumsuz: "Arızalı: diğerleriyle uyumsuz" };
+const kacis = (v) => String(v).replace(/[&<>"]/g, (k) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[k]);
+const olasi = (p) => yuzde(Math.min(0.99, Math.max(0.01, p)));
+const birimli = (v, birim, n) => (birim === "%" ? "%" + sayi(v, n) : `${sayi(v, n)} ${birim}`);
+const hepsine = (sinif, f) => document.querySelectorAll("." + sinif).forEach(f);
+let senListe = [], senListeHam = "", senHam = "", senaryo = null, senAd = "", senAn = 0, senOynuyor = null, senIstek = 0;
+async function senaryoAl() {
+  if ($("#senaryo").hidden && $("#canli").hidden) return;
+  try {
+    const l = await json("/senaryolar"), ozet = JSON.stringify(l.map((x) => [x.dosya, x.ad, !!x.hata]));
+    senListe = l;
+    if (ozet !== senListeHam) {
+      senListeHam = ozet;
+      if (!l.some((x) => x.dosya === senAd)) senAd = l[0]?.dosya ?? "";
+      hepsine("sec-senaryo", (s) => { s.innerHTML = l.map((x) => `<option value="${kacis(x.dosya)}">${kacis(x.ad)}${x.hata ? " (hatalı dosya)" : ""}</option>`).join(""); s.value = senAd; });
+    }
+    $("#ortam").hidden = !l.length;
+    await senSec();
+  } catch { $("#sen-aciklama").textContent = "Senaryolar okunamadı. Program çalışıyor mu?"; }
+}
+async function senSec(yeni) {
+  const no = ++senIstek, m = await fetch(`/senaryolar?dosya=${encodeURIComponent(senAd)}&kisi=${sabit.kamera ? $(".sen-kaynak").value : "senaryo"}`).then((r) => r.text());
+  if (no !== senIstek || (m === senHam && !yeni)) return; // bu arada başka senaryo seçildi ya da bir şey değişmedi
+  const degisti = senaryo?.dosya !== senAd;
+  senHam = m; senaryo = senAd ? JSON.parse(m) : null;
+  const A = senaryo?.anlar;
+  $("#sen-govde").hidden = !A;
+  $("#sen-aciklama").textContent = !senaryo ? "senaryolar klasöründe dosya yok." : senaryo.hata ? `${senaryo.dosya}: ${senaryo.hata}` : senaryo.aciklama;
+  if (!A) { senDur(); hepsine("sen-yorum", (e) => { e.textContent = $("#sen-aciklama").textContent; }); $("#ortam-olcum").textContent = ""; return; }
+  if (degisti) senAn = Math.max(0, A.findIndex((a) => a.yorum));
+  senAn = Math.min(senAn, A.length - 1);
+  hepsine("sen-kaydir", (k) => { k.max = A.length - 1; });
+  const liste = (b, d) => (d.length ? `<h3>${b}</h3><ul>${d.map((u) => `<li>${kacis(u)}</li>`).join("")}</ul>` : "");
+  $("#sen-uyari").innerHTML = liste("Dikkat", senaryo.uyari) + liste("Bu senaryoda çalışmayan modeller", senaryo.eksik);
+  senCiz();
+}
+function senCiz() {
+  if (!senaryo?.anlar) return;
+  const A = senaryo.anlar, su = A[senAn], var_ = (k) => A.some((a) => a[k] != null);
+  const yorum = su.yorum || (su.dk - A[0].dk < 60 ? "Modeller karar için önce senaryonun ilk 1 saatini bekliyor." : "Bu an için yeterli ölçüm yok.");
+  const ekler = Object.entries(su.ek).filter(([, v]) => v != null).map(([k, v]) => [buyut(k.replaceAll("_", " ")), typeof v === "number" ? v.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) : v]);
+  hepsine("sen-saat", (e) => { e.textContent = saatYaz(su.dk); });
+  hepsine("sen-yorum", (e) => { if (e.textContent !== yorum) e.textContent = yorum; });
+  hepsine("sen-kaydir", (k) => { k.value = senAn; });
+  $("#ortam-olcum").textContent = [...senaryo.girdiler.filter((k) => !["kisi", "sicaklik_orta", "sicaklik_sag"].includes(k) && su[k] != null).map((k) => `${GIRDI[k][0]} ${birimli(su[k], GIRDI[k][1], GIRDI[k][2])}`), ...ekler.map(([k, v]) => `${k}: ${v}`)].join(" · ");
+  const s = $("#sen-cizim"), G = s.clientWidth;
+  if (!G) return;
+  const serit = [
+    ["klima", "Klima", (a) => ({ acik: "#1d6fb0", kapali: "#c3cdc4", kararsiz: "#9fbdd3" })[a.klima]],
+    ["ariza", "Sensör", (a) => a.ariza && (a.ariza === "saglam" ? "#c3cdc4" : "#a3246b")],
+  ].filter(([k]) => var_(k));
+  const kisiVar = var_("kisi") || var_("kisi_tahmin"), sol = 92, ust = 6 + serit.length * 36, H = ust + (kisiVar ? 200 : 6) + 26;
+  s.style.height = H + "px";
+  s.setAttribute("viewBox", `0 0 ${G} ${H}`);
+  const w = G - sol - 8, b = w / A.length, X = (j) => sol + b * j, taban = H - 26;
+  let o = "";
+  serit.forEach(([, ad, renk], n) => {
+    o += `<text x="${sol - 10}" y="${6 + n * 36 + 18}" text-anchor="end">${ad}</text>`;
+    A.forEach((a, j) => { o += `<rect x="${X(j)}" y="${6 + n * 36}" width="${b + 0.4}" height="26" fill="${renk(a) || "#eef1ea"}"/>`; });
+  });
+  if (kisiVar) {
+    const enCok = Math.max(5, ...A.map((a) => Math.max(a.kisi ?? 0, a.kisi_tahmin ?? 0))), adim = [1, 2, 5, 10, 20, 50, 100].find((q) => enCok / q <= 4) ?? 200, tepe = adim * Math.ceil(enCok / adim);
+    const Y = (v) => taban - (taban - ust - 26) * (v / tepe);
+    for (let v = 0; v <= tepe; v += adim) o += `<line x1="${sol}" x2="${G - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d3dad0"/><text x="${sol - 10}" y="${Y(v) + 4}" text-anchor="end">${v}${v === tepe ? " kişi" : ""}</text>`;
+    A.forEach((a, j) => { if (a.kisi) o += `<rect x="${X(j) + 1}" y="${Y(a.kisi)}" width="${Math.max(1, b - 2)}" height="${taban - Y(a.kisi)}" fill="#f07a2b"/>`; });
+    let onceki = false;
+    const yol = A.map((a, j) => { const v = a.kisi_tahmin; if (v == null) { onceki = false; return ""; } const p = `${onceki ? "L" : "M"}${(X(j) + b / 2).toFixed(1)} ${Y(v).toFixed(1)}`; onceki = true; return p; }).join("");
+    if (yol) o += `<path d="${yol}" fill="none" stroke="#eef1ea" stroke-width="6"/><path d="${yol}" fill="none" stroke="#1d6fb0" stroke-width="3"/>`;
+  }
+  const renkler = [[var_("kisi"), "#f07a2b", senaryo.kamera ? "kameranın şu an saydığı" : "senaryodaki kişi sayısı"], [var_("kisi_tahmin"), "#1d6fb0", "sensörlerin tahmini (çizgi)"], [A.some((a) => a.klima === "acik"), "#1d6fb0", "klima açık"], [A.some((a) => a.klima === "kararsiz"), "#9fbdd3", "klima kararsız"], [A.some((a) => a.ariza && a.ariza !== "saglam"), "#a3246b", "sensör arızalı"], [serit.length, "#c3cdc4", [var_("klima") && "klima kapalı", var_("ariza") && "sensör sağlam"].filter(Boolean).join(", ")]];
+  $("#sen-renk").innerHTML = renkler.filter(([v]) => v).map(([, r, y]) => `<span><i style="background:${r}"></i>${y}</span>`).join("");
+  const seyrek = Math.max(1, Math.ceil(64 / b));
+  A.forEach((a, j) => { if (j % seyrek === 0 && X(j) + 40 < G) o += `<text x="${X(j)}" y="${H - 6}">${saatYaz(a.dk)}</text>`; });
+  s.innerHTML = o + `<line x1="${X(senAn) + b / 2}" x2="${X(senAn) + b / 2}" y1="0" y2="${taban}" stroke="#13201b" stroke-width="2"/>`;
+
+  $("#sen-not").textContent = su.not;
+  const satirlar = (d) => d.map(([a, v, alt]) => `<div><dt>${kacis(a)}</dt><dd>${kacis(v)}${alt ? `<small>${kacis(alt)}</small>` : ""}</dd></div>`).join("");
+  const kaynak = senaryo.kamera ? "canlı kameradan" : "senaryodan";
+  $("#sen-girdi").innerHTML = satirlar([...(su.kisi == null ? [] : [["Kişi sayısı", birimli(su.kisi, "kişi", 0), kaynak]]), ...senaryo.girdiler.filter((k) => k !== "kisi").map((k) => [GIRDI[k][0], su[k] == null ? "–" : birimli(su[k], GIRDI[k][1], GIRDI[k][2])])]);
+  const r = [], neden = su.ariza && su.ariza !== "saglam" ? "Sıcaklık sensörü arızalı" : "";
+  if (var_("kisi_tahmin")) r.push(["Sensörden kişi sayısı", su.kisi_tahmin == null ? "–" : `${sayi(su.kisi_tahmin, 0)} kişi`]);
+  if (var_("ariza")) r.push(["Sıcaklık sensörü", ARIZA_SOZ[su.ariza] ?? "–"]);
+  if (var_("klima")) r.push(["Klima", KLIMA_SOZ[su.klima] ?? "–", su.klima ? `açık olma olasılığı ${olasi(su.klima_p)}` : neden], ["Genel durum", su.genel ?? "–", su.genel ? "" : neden]);
+  r.push(...ekler);
+  $("#sen-sonuc").innerHTML = r.length ? satirlar(r) : "<p>Bu senaryodaki sütunlarla çalışan model yok.</p>";
+}
+function senDugme(acik) { hepsine("sen-oynat", (d) => { d.textContent = acik ? "Durdur" : "Oynat"; d.setAttribute("aria-pressed", acik); }); }
+function senDur() { clearInterval(senOynuyor); senOynuyor = null; senDugme(false); }
+hepsine("sec-senaryo", (s) => { s.onchange = () => { senDur(); senAd = s.value; hepsine("sec-senaryo", (d) => { d.value = senAd; }); senSec(true); }; });
+hepsine("sen-kaydir", (k) => { k.oninput = () => { senDur(); senAn = +k.value; senCiz(); }; });
+hepsine("sen-oynat", (d) => { d.onclick = () => {
+  if (senOynuyor) return senDur();
+  if (!senaryo?.anlar) return;
+  if (senAn >= senaryo.anlar.length - 1) senAn = 0;
+  senDugme(true);
+  senOynuyor = setInterval(() => { senAn = Math.min(senAn + 1, senaryo.anlar.length - 1); senCiz(); if (senAn >= senaryo.anlar.length - 1) senDur(); }, 1500);
+}; });
+hepsine("sen-kaynak", (s) => { s.onchange = () => { hepsine("sen-kaynak", (d) => { d.value = s.value; }); senSec(true); }; });
+
 /* Modeller */
 const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2", convnext_base: "ConvNeXt-Base", swin: "Swin-B", clip_vit: "CLIP ViT-B/16", clip_vit_l: "CLIP ViT-L/14", siglip_l: "SigLIP 2 ViT-L/16", dfn_vit_l: "DFN CLIP ViT-L/14", clip_vit_kdef: "CLIP ViT-B/16 + KDEF", clip_vit_l_kdef: "CLIP ViT-L/14 + KDEF", clip_vit_kdef_expw: "CLIP ViT-B/16 + KDEF + ExpW", clip_vit_l_kdef_expw: "CLIP ViT-L/14 + KDEF + ExpW", clip_vit_kdef_kucuk: "CLIP ViT-B/16 + KDEF, küçültme", clip_vit_l_kdef_kucuk: "CLIP ViT-L/14 + KDEF, küçültme", yolov8m: "YOLOv8m", yolo11m: "YOLO11m", yolo26m: "YOLO26m", yolo26l: "YOLO26l", yolo26x: "YOLO26x", "rtdetr-l": "RT-DETR-L" };
 const KLIMA_AD = { "Hep kapalı de (öğrenmesiz)": "Hiç öğrenmeyen", "Kişi sayısı > 12 ise açık (öğrenmesiz)": "Kural: 12'den çok kişi", "Extra Trees, gün bazlı, bizim sensör düzeni": "Extra Trees", "Extra Trees, hafta bazlı": "Extra Trees, hafta bazlı", "Extra Trees, rastgele bölme (şişirilmiş, karşılaştırma için)": "Rastgele bölme (yanıltıcı)" };
@@ -302,7 +405,7 @@ function modelCiz(s) {
     { soru: "Uyanık mı, uykulu mu?", d: s.yorgunluk, a: "Doğruluk", sec: s.yorgunluk_secilen[0]?.secilen, yaz: (v) => "%" + sayi(100 * v), olcut: "doğruluk, hiç görülmemiş 48 kişi", metin: "Göz kapanma süreleri, göz açıklığı ve esneme kişinin kendi normaliyle karşılaştırılır; karar son bir dakikaya dayanır.", not: "Canlıda uykulu yazısı 0,65 eşiğiyle verilir: yanlış alarm azalır, bazı uykulular kaçar. Veri: UTA-RLDD." },
     { soru: "Odaklanmış mı, dikkati dağınık mı?", d: s.dikkat, a: "Test ROC-AUC", sec: s.dikkat_secilen[0]?.secilen, yaz: (v) => sayi(v, 2), olcut: "ROC-AUC, hiç görülmemiş 21 kişi (0,50 rastgele)", metin: "Son 10 saniyedeki baş, bakış ve yüz kası hareketleri değerlendirilir. Telefon ve başını çevirme doğrudan görülür; telefonlu kişilerin %85 kadarında telefon bulunur (COCO, telefonsuzların %2'sinde yanılır).", not: "Tek kişi için kesin hüküm vermez; sınıfın oranına ve değişimine bakılmalıdır. Veri: DAiSEE." },
     { soru: "Kişileri hangi model buluyor?", d: s.yolo ?? [], a: "AP", sec: sabit.modeller?.kisi ?? enIyi(s.yolo ?? [], "AP"), yaz: (v) => sayi(v, 3), olcut: "AP, COCO'dan rastgele 500 fotoğraf, yalnızca kişi", metin: "YOLOv8, YOLO11, YOLO26 ve transformer tabanlı RT-DETR aynı fotoğraflarda karşılaştırıldı. Sınıftaki kişi sayısı ve yüz kadrajları buradan gelir.", not: "Fark en çok uzaktaki küçük kişilerde: arka sıralar için en büyük model seçildi. Veri: COCO val2017, modellerin eğitimde görmediği fotoğraflar." },
-    { soru: "Sensörler kaç kişi diyor?", d: s.kisi_sayisi, a: "Test MAE", sec: enIyi(s.kisi_sayisi, "Doğrulama MAE", -1), yaz: (v) => sayi(v, 2), olcut: "ortalama hata (kişi), hiç görülmemiş 9 gün; düşük olan iyi", metin: "CO₂, sıcaklık, nem, ışık ve havalandırmadan regresyon. Etiket kameranın sayımıdır.", not: "Sınıfta sensör olmadığı için canlı çalışmaz. Veri: SDU üniversite binası." },
+    { soru: "Sensörler kaç kişi diyor?", d: s.kisi_sayisi, a: "Test MAE", sec: enIyi(s.kisi_sayisi, "Doğrulama MAE", -1), yaz: (v) => sayi(v, 2), olcut: "ortalama hata (kişi), hiç görülmemiş 9 gün; düşük olan iyi", metin: "CO₂, sıcaklık, nem, ışık ve havalandırmadan regresyon. Etiket kameranın sayımıdır.", not: "Kalabalıkta düşük sayar: derslikte 30'dan fazla kişi varken ortalama 21 kişi eksik. Sınıfta sensör olmadığı için ortam senaryosuyla gösterilir. Veri: SDU üniversite binası." },
     { soru: "Klima açık mı?", d: klimaTablo, a: "F1", sec: "Extra Trees", yaz: (v) => sayi(v, 2), olcut: "F1, her gün kendisini görmemiş modelle (56 gün)", metin: "Sıcaklık ve nemin son bir saatteki değişimi, kişi sayısı, dış hava ve saatten sınıflandırma. Rastgele bölme sonucu şişirir; doğru sayı gün bazlı olandır.", not: "Hüseyin'in modeli. En çok kişi sayısına bakar; başka binada başarısı ölçülmedi. Klima kaydı şüpheli bulunan dönem dışarıda bırakıldı, orada modelin açık dediği anların çoğunda kayıt kapalı gösteriyor. Veri: CESI dersliği." },
     { soru: "Sıcaklık sensörü sağlam mı?", d: arizaTablo, a: "Yanlış alarm, ders saati", kucuk: true, sec: "Uyarlanmış", yaz: (v) => "%" + sayi(100 * v), olcut: "sağlam sensöre yanlış alarm, 1 °C adımlı yedeklerle; düşük olan iyi", metin: `One-Class SVM yalnızca sağlam ölçümleri öğrenir. Bizim sensörlerin kaba adımına göre yeniden eğitildi. Sınıftaki sensörün yerine koridordaki gerçek sensör konunca ölçümlerin ${koridor === undefined ? "bir kısmında" : yuzde(koridor) + " kadarında"} fark ediyor.`, not: "Hüseyin'in modeli. Koridorun sıcaklığı sınıfınkine yakınken fark edilemez; gerçek arıza kaydı olmadığı için başka ölçüm yok. Veri: CESI dersliği." },
   ];
@@ -320,9 +423,18 @@ async function baslat() {
   $("#ifadeler").innerHTML = sabit.ifadeler.map((d) => satir(buyut(d))).join("");
 }
 (async () => {
-  akis();
-  gecmisAl(); setInterval(gecmisAl, 5000);
-  new ResizeObserver(() => { if (!$("#canli").hidden) zamanCiz(); if (!$("#sensor").hidden) sensorCiz(); if (!$("#sinif").hidden) klimaCiz(); }).observe(document.body);
+  await baslat();
+  if (sabit.kamera) {
+    $("#sen-kaynak-k").hidden = false;
+    akis();
+    gecmisAl(); setInterval(gecmisAl, 5000);
+  } else { // senaryo/panel_ac.py: kamera yok
+    $("#s-canli").hidden = true;
+    hal("canli", "Ortam senaryosu, kamera kapalı");
+    ac("senaryo");
+  }
+  senaryoAl(); setInterval(senaryoAl, 3000);
+  new ResizeObserver(() => { if (!$("#canli").hidden) zamanCiz(); if (!$("#sensor").hidden) sensorCiz(); if (!$("#sinif").hidden) klimaCiz(); if (!$("#senaryo").hidden) senCiz(); }).observe(document.body);
   Promise.all([json("/sonuclar"), json("/sabit")]).then(([s, b]) => { sabit.modeller = b.modeller; modelCiz(s); }); // canlıda kullanılan YOLO işaretlensin
   sensor = await json("/sensor");
   $("#oda").innerHTML = [...new Set(sensor.map((s) => s.oda))].sort().map((o) => `<option value="${o}">${ODA[o] ?? o + ". oda"}</option>`).join("");
@@ -334,5 +446,5 @@ async function baslat() {
   klimaSec();
   setInterval(sinifAl, 5000);
   const h = location.hash.slice(2);
-  if (["sensor", "sinif", "modeller"].includes(h)) ac(h);
+  if (["senaryo", "sensor", "sinif", "modeller"].includes(h)) ac(h);
 })();

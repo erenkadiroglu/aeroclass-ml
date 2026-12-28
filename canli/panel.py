@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import sys
 import threading
 import time
 from collections import deque
@@ -56,9 +57,22 @@ def sonuclar() -> dict:
     }
 
 
+def senaryolar(dosya: str = "", kamera: dict | None = None) -> list[dict] | dict | None:
+    """Sınıf ortamı senaryoları ve modellerin yorumu (senaryo/yorumla.py). dosya verilirse yalnızca o senaryo, canlı kameranın
+    özetiyle birlikte yorumlanır."""
+    if (y := str(KOK / "senaryo")) not in sys.path:
+        sys.path.append(y)
+    from yorumla import hepsi, yorumla
+
+    if not dosya:
+        return hepsi()
+    s = next((s for s in hepsi() if s["dosya"] == dosya), None)  # yalnızca klasördeki dosyalar açılır
+    return yorumla(KOK / "senaryolar" / dosya, kamera) if s and kamera and "hata" not in s else s
+
+
 class Panel:
-    def __init__(self, durumlar: list[str], ifadeler: list[str], modeller: dict[str, str], port: int = 8765) -> None:
-        self.sabit = {"durumlar": durumlar, "ifadeler": ifadeler, "modeller": modeller}
+    def __init__(self, durumlar: list[str], ifadeler: list[str], modeller: dict[str, str], port: int = 8765, kamera: bool = True) -> None:
+        self.sabit = {"kamera": kamera, "durumlar": durumlar, "ifadeler": ifadeler, "modeller": modeller}
         self.sinif = lambda: None  # sensörlerden klima, sensör arızası ve genel durum (sinif_servis.py); servis yoksa boş
         self.kilit, self.yeni = threading.Lock(), threading.Condition()
         self.kare: np.ndarray | None = None
@@ -117,6 +131,14 @@ class Panel:
             "yorgun": round(float(np.mean(yorgun)), 3) if yorgun else None,
         }
 
+    def kamera_ozeti(self) -> dict | None:
+        """Senaryo modellerine giden canlı özet: son 5 saniyenin kişi sayısı ve durum payları. Kamera yoksa ya da durduysa boş."""
+        if not self.gecmis or time.time() - self.gecmis[-1]["z"] > 4 * ADIM_SN:
+            return None
+        g = self.gecmis[-1]
+        r = {"kisi": g["kisi"]} | dict(zip(("kamera_odaklanmis", "kamera_dikkati_daginik", "kamera_uykulu"), g["durum"] or (), strict=False))
+        return r | ({"kamera_yorgunluk": g["yorgun"]} if g["yorgun"] is not None else {})
+
     def kapat(self) -> None:
         self.sunucu.shutdown()
 
@@ -142,6 +164,9 @@ class Panel:
                 return self._json(i, self.sinif())
             if u.path == "/sinif-gunler":
                 return self._json(i, _tablo(KOK / "sonuclar" / "sinif_durumu" / "klima_gunler.csv"))
+            if u.path == "/senaryolar":
+                q = parse_qs(u.query)
+                return self._json(i, senaryolar(q.get("dosya", [""])[0], None if q.get("kisi") == ["senaryo"] else self.kamera_ozeti()))
             yol = (ARAYUZ / (u.path.lstrip("/") or "index.html")).resolve()
             if ARAYUZ not in yol.parents or yol.suffix not in TUR or not yol.is_file():
                 return self._gonder(i, 404, "text/plain", b"")

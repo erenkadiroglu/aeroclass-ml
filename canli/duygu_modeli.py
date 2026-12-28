@@ -86,8 +86,9 @@ class Birlesik:
 
 def varsayilan() -> list[Path]:
     """Dosyaları bu bilgisayarda bulunan en iyi model ya da model grubu. Önce, keskin ve 80/64/48 piksellik yüzlerin doğrulamasıyla
-    seçilen grup (cozunurluk_secilen.csv, duygu/cozunurluk.py); dosyaları yoksa keskin doğrulamadaki sıra (birlestirme.csv)."""
-    for tablo, olcut in (("cozunurluk_secilen.csv", "Ölçüt"), ("birlestirme.csv", "Doğrulama F1")):
+    seçilen grup (cozunurluk_secilen.csv, duygu/cozunurluk.py); dosyaları yoksa keskin doğrulamadaki sıra (birlestirme.csv), o da yoksa
+    eldeki en iyi tek ağ (derin.csv; ör. 6 MB'lık CNN)."""
+    for tablo, olcut in (("cozunurluk_secilen.csv", "Ölçüt"), ("birlestirme.csv", "Doğrulama F1"), ("derin.csv", "Doğrulama F1")):
         yol = KOK / "sonuclar" / "duygu" / tablo
         if not yol.exists():
             continue

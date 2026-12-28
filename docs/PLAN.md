@@ -5,6 +5,7 @@
 **Süre:** 23–25 Aralık 2026 (3 gün; hazırlık 22 Aralık gecesi)
 **Kamera:** TP-Link Tapo C200
 **Güncelleme (22 Aralık):** Sensör kurulumu uzun sürdüğü için hocayla konuşuldu; sunuma yalnızca kamera götürülecek.
+**Güncelleme (28 Aralık):** Sunumda insanlar canlı kameradan, sınıfın ortamı (sıcaklık, nem, CO₂, dış hava) hazırlanmış senaryolardan gelir. Senaryolar eğitime ve başarı ölçümüne katılmaz ([SENARYO.md](SENARYO.md)).
 
 ---
 
@@ -534,6 +535,7 @@ Sensörler sunumda olmayacağı için model, kişi sayısını **kameraların** 
 - Hiç görmediği bir odada hata artıyor (derslikte 5,89 → 6,35). Yeni bir binada yeniden eğitim gerekir.
 - Rastgele bölme aynı modeli olduğundan iyi gösteriyor: MAE 3,08; doğru yöntemle 3,81.
 - Mesai saatlerinde SVR'nin hatası 5,8 kişi; gece saatleri boş olduğu için genel ortalamayı düşürüyor. Sunumda ikisi de söylenmeli.
+- Derslikte 30'dan fazla kişi varken test hatası ortalama 21,8 kişi ve hep eksik yönde (185 an); 1–10 kişide 3,3. Son 3–6 tahminin ortalaması ya da ortancası, eğitim günlerindeki doğrulamada hatayı azaltmadı (3,22 → 3,34–3,58); bu yüzden eklenmedi.
 
 ### E. Sınıf durumu (Hüseyin)
 
@@ -591,7 +593,7 @@ Tapo C200 → YOLO26 (kişi) ─→ kisi_kamera
                                              └→ 10 sn öznitelik → dikkat modeli (D) ────┴→ odaklanmış / dağınık / uykulu
                         hepsi → dakikalık satır (görüntü kaydedilmez)
 
-C modeli canlı çalışmaz (sensör yok); sunumda test günlerinin gerçek kayıtları üzerinde gösterilir.
+C modeli canlı sensörle çalışmaz; sunumda ortam senaryolarıyla ve test günlerinin gerçek kayıtlarıyla gösterilir.
 ```
 
 Sonuçlar tarayıcı panelinde gösterilir (`canli/panel.py`, `canli/arayuz/`). Panel yalnızca bu bilgisayardan açılır; "Yüzleri gizle" ile sunumda yüzler mozaiklenir.
