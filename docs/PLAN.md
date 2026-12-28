@@ -1,7 +1,7 @@
 # Proje planı: Sınıftaki insanların durumu
 
 **Ders:** BİL 415 Makine Öğrenmesi (Doç. Dr. Pelin Canbay)
-**Bu bölümün sorumlusu:** Eren KADİROĞLU
+**Bu bölümün sorumlusu:** Eren KADİROĞLU (E bölümü: Hüseyin)
 **Süre:** 23–25 Aralık 2026 (3 gün; hazırlık 22 Aralık gecesi)
 **Kamera:** TP-Link Tapo C200
 **Güncelleme (22 Aralık):** Sensör kurulumu uzun sürdüğü için hocayla konuşuldu; sunuma yalnızca kamera götürülecek.
@@ -18,10 +18,11 @@ Bu bölüm tek soruya cevap verir: **Sınıftaki insanlar şu an ne durumda?**
 | B | Yorgunluk | Sınıflandırma, SVM / RF | Yüz noktalarından çıkarılan öznitelikler | Uyanık / uykulu ve olasılığı |
 | D | Dikkat (23 Aralık'ta eklendi) | Sınıflandırma, ders modelleri | Baş, bakış ve yüz kası hareketi | Odaklanmış / dikkati dağınık |
 | C | Sensörden kişi sayısı | Regresyon | CO₂, sıcaklık, nem, ışık, havalandırma | Kişi sayısı (etiket: kameranın sayımı) |
+| E | Sınıf durumu (Hüseyin; 28 Aralık'ta birleştirildi) | Sınıflandırma, aykırılık bulma, kümeleme | Son 70 dakikanın sıcaklık ve nemi, kişi sayısı, dış hava | Klima açık/kapalı, sıcaklık sensörü sağlam/arızalı, 7 genel durum |
 
 **Enerji** ayrı bir model değildir: `enerji = 1 − yorgunluk olasılığı`. Elle yazılmış bir formül değil, B modelinin çıktısıdır.
 
-**Kapsam dışı:** ders/toplantı süresi önerisi, ortam yorumu, tahmin ve öneri üretme. Bunlar Hüseyin ve Emine'nin bölümleridir.
+**Kapsam dışı:** ders/toplantı süresi önerisi, ortam yorumu, tahmin ve öneri üretme. Tahmin ve öneri Emine'nin bölümüdür.
 
 ### Ekiple veri alışverişi
 
@@ -83,7 +84,7 @@ epoch sn), böylece tablolar doğrudan birleşir.
 | 2 | Eğitim/test, aşırı öğrenme, ön işleme, kodlama | Kişi/gün bazlı bölme, öğrenme eğrileri, `LabelEncoder`, ölçekleme |
 | 3 | Doğrusal, çoklu, polinom, Lasso, Ridge, karar ağacı, RF, SVR; R², MSE, RMSE, MAE | **C'nin tamamı** |
 | 4 | Naive Bayes, lojistik regresyon, KNN, karar ağacı, RF, SVM; hata matrisi, F-ölçümü, ROC-AUC, GridSearchCV | **B'nin tamamı**, A'nın geleneksel kısmı |
-| 5 | PCA, K-means, silhouette | B'de PCA ile uyanık/uykulu dağılımı (kümeleme Hüseyin'in konusu) |
+| 5 | PCA, K-means, silhouette | B'de PCA ile uyanık/uykulu dağılımı (kümeleme E bölümünde, Hüseyin) |
 | 6 | HOG, piksel öznitelikleri, YSA, CNN, LSTM, hiperparametreler, dropout, early stopping | A: HOG + geleneksel modeller, sıfırdan CNN. B: isteğe bağlı LSTM |
 | 7 | Transfer öğrenme: VGG19, ResNet50, Xception | A'nın ana modeli |
 | 8 | Etik bilinç ve sorumluluk | Bölüm 8 |
@@ -534,6 +535,53 @@ Sensörler sunumda olmayacağı için model, kişi sayısını **kameraların** 
 - Rastgele bölme aynı modeli olduğundan iyi gösteriyor: MAE 3,08; doğru yöntemle 3,81.
 - Mesai saatlerinde SVR'nin hatası 5,8 kişi; gece saatleri boş olduğu için genel ortalamayı düşürüyor. Sunumda ikisi de söylenmeli.
 
+### E. Sınıf durumu (Hüseyin)
+
+Modelleri ve kuralları Hüseyin hazırladı; burada canlı programa bağlandı ve gerçek veride yeniden ölçüldü
+(`sinif_durumu/degerlendir.py`). Veri: CESI dersliği (Fransa), 10 dakikada bir ölçüm. Model ayarları aynen kullanıldı, ayar aranmadı.
+Klima ve genel durum modelleri Hüseyin'in eğittiği dosyadır; aşağıdaki sayılar aynı ayarla, her günü dışarıda bırakarak yeniden eğitilen modellerindir.
+
+**Klima açık mı?** (Extra Trees, 13 öznitelik; 3.360 ders saati satırı, 56 gün, klima %12,5'inde açık)
+
+| Yöntem | Doğruluk | Kesinlik | Duyarlılık | F1 | AUC |
+|---|---|---|---|---|---|
+| Hep "kapalı" diyen | 0,875 | 0 | 0 | 0 | 0,500 |
+| Kural: 12'den çok kişi varsa açık | 0,822 | 0,396 | 0,807 | 0,531 | 0,815 |
+| Extra Trees, gün bazlı | 0,968 | 0,888 | 0,848 | 0,867 | 0,941 |
+| **Extra Trees, gün bazlı, bizim sensör düzeni** | **0,963** | **0,854** | **0,850** | **0,852** | **0,943** |
+| Extra Trees, hafta bazlı | 0,958 | 0,897 | 0,748 | 0,816 | 0,916 |
+| Extra Trees, rastgele bölme (yanıltıcı) | 0,987 | 0,956 | 0,938 | 0,947 | 0,998 |
+
+- "Bizim düzen": altı sensörün ortalaması yerine pencere tarafındaki tek sensör, DS18B20'nin adımına yuvarlanmış.
+- **Sınır 1:** Hüseyin klima kaydını şüpheli bulduğu iki dönemi (7–23 Kasım, Ocak) eğitimden çıkardı. Model o dönemde sınanınca doğruluk
+  0,750, kesinlik 0,098: "açık" dediği anların çoğunda kayıt "kapalı". Kayıt mı model mi yanlış, bu veriyle ayırt edilemiyor.
+- **Sınır 2:** modelin kararında en ağır öznitelik kişi sayısıdır (önem 0,50) ve veri tek binadandır. Bizim sınıfta başarısı ölçülmedi.
+
+**Sıcaklık sensörü sağlam mı?** (One-Class SVM, nu = 0,01; gün bazlı)
+
+Özgün model 0,01 °C adımlı sensörlerle eğitildi. DHT11 0,1–1 °C adımla okuduğu için olduğu gibi bağlanınca sağlam sensöre arızalı diyordu.
+Aynı yöntem aynı gerçek ölçümlerin bizim sensörlerin adımına yuvarlanmış hâliyle yeniden eğitildi (`ariza_uyarla.py`), en hassas sensör
+(Sol DS18B20) ana sensör yapıldı ve "1 saattir aynı değer" kuralı ancak yedek sensör en az 1,5 °C oynadıysa geçerli sayıldı.
+
+| Model | Yedek sensörün adımı | Yanlış alarm (ders saati) | Koridor sensörünü yakalama (ders saati) |
+|---|---|---|---|
+| Özgün | 0,01 °C | %1,4 | %45 |
+| Özgün | 1 °C | %31,3 | %67 |
+| **Uyarlanmış** | 0,1 °C | **%0,4** | %38 |
+| **Uyarlanmış** | 1 °C | **%0,9** | %38 |
+
+- Gerçek arıza kaydı yok ve yapay arıza üretilmedi. "Koridor": sınıf sensörünün yerine koridordaki gerçek sensör konur; başka bir yeri ölçen
+  sensör gibidir. Oran 10 dakikalık adım başınadır. Koridorun sıcaklığı sınıfınkine yakınken fark edilemez.
+- Uyarlama seçenekleri bu tabloya bakılarak seçildi; sonuç biraz iyimser olabilir.
+- Yedeklerden biri koparsa ayrı eğitilmiş tek yedekli model kullanılır (yakalama %21–25, `sonuclar/sinif_durumu/ariza.csv`).
+
+**Genel durum** (K-means, 5 öznitelik): 7 küme; silhouette 0,329. En yüksek değer 4 kümede (0,340); fark küçük, 7 küme adlandırılabildiği için
+kullanıldı. Kümeler belirgin ayrılmıyor: adlar kesin sınır değil, kaba özettir. Tohum değişince kümeler aynı kalıyor (ARI 0,99).
+
+**Canlıya bağlama.** `sinif_durumu/sinif_servis.py` düğümlerin MQTT mesajlarını dinler, 10 dakikalık ortalamaları kurar, sonucu 30 saniyede bir
+AeroClass uygulamasına yazar. scikit-learn dosyası sürüme bağlı olduğu ve açılırken kod çalıştırabildiği için modeller düz sayı dizilerine
+çevrildi; 20.000 noktada özgün modelle fark yok (klima olasılığında en çok 8×10⁻¹⁶). Sensör arızalıysa klima ve genel durum söylenmez.
+
 ### Canlı çalışma
 
 ```
@@ -601,6 +649,7 @@ aeroclass-ml/
 ├─ yorgunluk/    B: öznitelik çıkarma, modeller
 ├─ kisi_sayisi/  C: temizlik, regresyon, UCI kıyası
 ├─ dikkat/       D: ölçüm, öznitelikler, modeller
+├─ sinif_durumu/ E: klima, sensör arızası, kümeleme (Hüseyin) ve canlı servisi
 ├─ canli/        kamera + duygu, yorgunluk ve dikkat modelleri
 ├─ sonuclar/     tablolar ve grafikler
 └─ docs/         plan, veri kaynakları, model kartları, etik

@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 KOK = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(KOK / "yorgunluk"), str(KOK / "canli")]
+sys.path[:0] = [str(KOK / "yorgunluk"), str(KOK / "canli"), str(KOK / "sinif_durumu")]
 from hizala import hizala  # noqa: E402
 
 from duygu_modeli import GRUP_ADLARI, SINIFLAR, Birlesik, grupla, varsayilan  # noqa: E402
@@ -527,11 +527,22 @@ def main() -> None:
         panel = Panel(DURUMLAR, GRUP_ADLARI, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.port)
         print("Panel:", panel.adres, flush=True)
         webbrowser.open(panel.adres)
-    ac = None
+    ac = sinif = None
     if ayar:
         from aeroclass import AeroClass
 
         ac = AeroClass(ayar, DURUMLAR, GRUP_ADLARI, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.aeroclass_port, p.aeroclass_adres, str(p.kaynak))
+        from sinif_servis import MODEL_YOLU, SinifServisi
+
+        if MODEL_YOLU.is_file():
+            try:
+                sinif = SinifServisi(ayar)
+            except (Exception, SystemExit) as e:  # sensör tarafındaki bir sorun kamerayı durdurmasın
+                print(f"Sınıf durumu başlatılamadı: {e}", flush=True)
+            if panel and sinif:
+                panel.sinif = lambda: sinif.son
+        else:
+            print(f"Sınıf durumu modelleri yok ({MODEL_YOLU}); klima, sensör ve genel durum tahmini kapalı.", flush=True)
     no, t, zaman = 0, 0.0, deque(maxlen=30)
     try:
         while kamera.acik:
@@ -562,6 +573,8 @@ def main() -> None:
             panel.kapat()
         if ac:
             ac.kapat()
+        if sinif:
+            sinif.kapat()
         a.kapat()
         cv2.destroyAllWindows()
 

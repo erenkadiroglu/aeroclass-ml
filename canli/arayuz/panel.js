@@ -22,6 +22,7 @@ function ac(id) {
   history.replaceState(null, "", "#/" + id);
   if (id === "sensor") sensorCiz();
   if (id === "canli") zamanCiz();
+  if (id === "sinif") { klimaCiz(); sinifAl(); }
 }
 sekmeler.forEach((s, i) => {
   s.onclick = () => ac(s.getAttribute("aria-controls"));
@@ -227,24 +228,87 @@ $("#oynat").onclick = () => {
   oynuyor = setInterval(() => { k.value = +k.value + 1; sensorCiz(); if (+k.value >= +k.max) durdur(); }, 120);
 };
 
+/* Klima ve sınıf durumu */
+const GENEL = { full_warming: "Dolu, hızla ısınan", full_mild: "Dolu, ılık gün", full_cool: "Dolu, serin gün", empty_mild: "Boş, ılık gün", empty_cool: "Boş, serin gün", empty_cold: "Boş ve soğuk", empty_cooling: "Boş, soğuyan kış günü" };
+const KLIMA = { on: "Açık", off: "Kapalı", uncertain: "Kararsız" };
+const ARIZA = { jump: "Ani sıçrama", stuck: "1 saattir aynı değer", mismatch: "Diğer sensörlerle uyumsuz" };
+const EKSIK = { temp: "Sol düğümün sıcaklığı", hum: "nem", backup: "Orta ya da Sağ düğümün sıcaklığı", people: "kişi sayısı", weather: "dış hava (SINIF_KONUM)" };
+function sinifYaz(d) {
+  const k = (ad, v, alt) => `<div><span>${ad}</span><b>${v}</b><small>${alt ?? ""}</small></div>`;
+  if (!d) return "<p>Sınıfta sensör bağlı değil; canlı sonuç yok. Modellerin gerçek bir derslikteki sonucu aşağıda.</p>";
+  if (!d.ready) return `<p>Canlı sonuç için son 70 dakikanın ölçümü gerekir. Eksik: ${d.missing.map((e) => EKSIK[e] ?? e).join(", ")}. Toplanan: ${d.steps.have * 10} / ${d.steps.need * 10} dakika.</p>`;
+  const a = d.ac, yok = "Sıcaklık sensörü arızalı";
+  return k("Klima (canlı)", a ? KLIMA[a.state] : "Söylenemez", a ? `Açık olma olasılığı ${yuzde(Math.min(0.99, Math.max(0.01, a.p)))}` : yok) +
+    k("Sıcaklık sensörü", d.sensor.ok ? "Sağlam" : "Arızalı", ARIZA[d.sensor.fault] ?? "") + k("Genel durum", GENEL[d.room] ?? "Söylenemez", d.room ? "" : yok) +
+    `<p>Sınıf ${sayi(d.temp)} °C, dışarısı ${sayi(d.outTemp)} °C, ${d.people} kişi.${d.inHours ? "" : " Modeller hafta içi 08.00–18.00 için eğitildi; bu saatte sonuç güvenilir değildir."}</p>`;
+}
+async function sinifAl() {
+  if ($("#sinif").hidden) return;
+  try { const y = sinifYaz(await json("/sinif")), e = $("#sinif-simdi"); if (e.dataset.son !== y) { e.innerHTML = y; e.dataset.son = y; } } catch { /* üstteki durum yazısı söylüyor */ }
+}
+let klima = [], klimaGun = [], koynuyor = null;
+const karar = (p) => (p > 0.65 ? "Açık" : p < 0.35 ? "Kapalı" : "Kararsız");
+function klimaSec() {
+  klimaGun = klima.filter((s) => s.gun === $("#kgun").value);
+  $("#kkaydir").max = Math.max(0, klimaGun.length - 1);
+  $("#kkaydir").value = Math.max(0, klimaGun.findIndex((s) => s.klima));
+  klimaCiz();
+}
+function klimaCiz() {
+  const s = $("#kgunluk"), G = s.clientWidth, H = s.clientHeight;
+  if (!G || !klimaGun.length) return;
+  s.setAttribute("viewBox", `0 0 ${G} ${H}`);
+  const sol = 118, w = G - sol - 8, ust = 104, h = H - 28 - ust, su = klimaGun[+$("#kkaydir").value], tepe = Math.max(10, Math.ceil(Math.max(...klimaGun.map((d) => d.kisi)) / 10) * 10);
+  const X = (dk) => sol + (w * (dk - 480)) / 600, Y = (v) => ust + h * (1 - v / tepe), b = w / 60;
+  let o = `<text x="${sol - 12}" y="25" text-anchor="end">Klima paneli</text><text x="${sol - 12}" y="61" text-anchor="end">Model</text><text x="${sol - 12}" y="${ust + 5}" text-anchor="end">Kişi: ${tepe}</text><text x="${sol - 12}" y="${Y(0) + 4}" text-anchor="end">0</text>`;
+  for (const d of klimaGun) {
+    o += `<rect x="${X(d.dk)}" y="8" width="${b + 0.4}" height="26" fill="${d.klima ? "#f07a2b" : "#dde3da"}"/><rect x="${X(d.dk)}" y="44" width="${b + 0.4}" height="26" fill="${{ Açık: "#1d6fb0", Kapalı: "#dde3da", Kararsız: "#9fbdd3" }[karar(d.olasilik)]}"/>`;
+    if (d.kisi) o += `<rect x="${X(d.dk)}" y="${Y(d.kisi)}" width="${b + 0.4}" height="${Y(0) - Y(d.kisi)}" fill="#9aa99f"/>`;
+  }
+  o += `<line x1="${sol}" x2="${G - 8}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9aa99f"/>`;
+  for (let d = 480; d <= 1080; d += G < 700 ? 200 : 60) o += `<text x="${X(d)}" y="${H - 6}" text-anchor="${d === 1080 ? "end" : "middle"}">${saatYaz(d)}</text>`;
+  s.innerHTML = o + `<line x1="${X(su.dk) + b / 2}" x2="${X(su.dk) + b / 2}" y1="2" y2="${Y(0)}" stroke="#13201b" stroke-width="2"/>`;
+  $("#k-saat").textContent = saatYaz(su.dk);
+  $("#k-kisi").textContent = su.kisi;
+  $("#k-gercek").textContent = su.klima ? "Açık" : "Kapalı";
+  $("#k-tahmin").textContent = karar(su.olasilik);
+  $("#k-alt").textContent = `Genel durum: ${su.genel}. Sınıf ${sayi(su.sicaklik)} °C, dışarısı ${sayi(su.dis)} °C. Klimanın açık olma olasılığı ${yuzde(Math.min(0.99, Math.max(0.01, su.olasilik)))}.`;
+}
+function kdurdur() { clearInterval(koynuyor); koynuyor = null; $("#koynat").textContent = "Günü oynat"; $("#koynat").setAttribute("aria-pressed", false); }
+$("#kgun").onchange = () => { kdurdur(); klimaSec(); };
+$("#kkaydir").oninput = () => { kdurdur(); klimaCiz(); };
+$("#koynat").onclick = () => {
+  if (koynuyor) return kdurdur();
+  const k = $("#kkaydir");
+  if (+k.value >= +k.max) k.value = 0;
+  $("#koynat").textContent = "Durdur"; $("#koynat").setAttribute("aria-pressed", true);
+  koynuyor = setInterval(() => { k.value = +k.value + 1; klimaCiz(); if (+k.value >= +k.max) kdurdur(); }, 250);
+};
+
 /* Modeller */
 const DERIN = { cnn: "CNN (sıfırdan)", vgg19: "VGG19", resnet50: "ResNet50", xception: "Xception", convnext: "ConvNeXt", efficientnet: "EfficientNetV2", convnext_base: "ConvNeXt-Base", swin: "Swin-B", clip_vit: "CLIP ViT-B/16", clip_vit_l: "CLIP ViT-L/14", siglip_l: "SigLIP 2 ViT-L/16", dfn_vit_l: "DFN CLIP ViT-L/14", clip_vit_kdef: "CLIP ViT-B/16 + KDEF", clip_vit_l_kdef: "CLIP ViT-L/14 + KDEF", clip_vit_kdef_expw: "CLIP ViT-B/16 + KDEF + ExpW", clip_vit_l_kdef_expw: "CLIP ViT-L/14 + KDEF + ExpW", clip_vit_kdef_kucuk: "CLIP ViT-B/16 + KDEF, küçültme", clip_vit_l_kdef_kucuk: "CLIP ViT-L/14 + KDEF, küçültme", yolov8m: "YOLOv8m", yolo11m: "YOLO11m", yolo26m: "YOLO26m", yolo26l: "YOLO26l", yolo26x: "YOLO26x", "rtdetr-l": "RT-DETR-L" };
+const KLIMA_AD = { "Hep kapalı de (öğrenmesiz)": "Hiç öğrenmeyen", "Kişi sayısı > 12 ise açık (öğrenmesiz)": "Kural: 12'den çok kişi", "Extra Trees, gün bazlı, bizim sensör düzeni": "Extra Trees", "Extra Trees, hafta bazlı": "Extra Trees, hafta bazlı", "Extra Trees, rastgele bölme (şişirilmiş, karşılaştırma için)": "Rastgele bölme (yanıltıcı)" };
 function modelCiz(s) {
   // Canlıdaki model grubu (keskin ve küçük yüzlerin doğrulamasıyla seçilen; yoksa keskin doğrulamadaki en iyi grup) tek modellerle aynı grafikte gösterilir.
   const grup = s.duygu_secilen?.[0] ?? [...s.duygu_birlesik].sort((x, y) => y["Doğrulama F1"] - x["Doğrulama F1"])[0];
   const grupAd = grup?.Model.includes(" + ") ? `${grup.Model.split(" + ").length} ağın ortalaması` : null;
   if (grupAd) s.duygu.push({ ...grup, Model: grupAd });
   const enIyi = (d, a, yon = 1) => d.filter((m) => typeof m[a] === "number").sort((x, y) => yon * (y[a] - x[a]))[0]?.Model;
+  const klimaTablo = s.klima.map((m) => ({ ...m, Model: KLIMA_AD[m["Yöntem"]] })).filter((m) => m.Model);
+  const arizaTablo = s.ariza.filter((m) => ["Özgün hassasiyetle eğitim", "Bizim sensörlere uyarlanmış"].includes(m.Model) && m["Yedek sensörün adımı"] === "1 °C").map((m) => ({ ...m, Model: m.Model.startsWith("Özgün") ? "Özgün model" : "Uyarlanmış" }));
+  const koridor = arizaTablo.find((m) => m.Model === "Uyarlanmış")?.["Koridor sensörünü yakalama, ders saati"];
   const bolum = [
     { soru: "Yüz ifadesi ne?", d: s.duygu, a: "Doğruluk", sec: grupAd ?? enIyi(s.duygu, "Doğrulama F1"), yaz: (v) => "%" + sayi(100 * v), olcut: "test doğruluğu, 3.068 fotoğraf", metin: "Yedi ifade. Klasik modeller, sıfırdan CNN ve transfer öğrenme karşılaştırıldı. Seçilen: üç CLIP ağının ortalaması (iki ViT-L, bir ViT-B); RAF-DB'ye ek olarak poz verilmiş yüzlerle (KDEF) eğitildi. İkisi uzaktaki öğrenci için küçültülmüş fotoğraflarla, biri internetten toplanmış yüzlerle (ExpW) de eğitildi; seçim keskin ve 80, 64, 48 piksellik yüzlerin doğrulamasıyla yapıldı. Kameraya bakarak yapılan ifadelerde (KDEF'in görülmemiş 20 kişisi) doğruluk %72'den %92'ye çıktı; korkmuş %13'ten %75'e, kızgın %25'ten %91'e. Panelde korkmuş, şaşkınla birlikte gösterilir (ikisi yüzde en çok karışan çift); bu altı ifadede doğruluk RAF-DB'de %93,5, KDEF'te %95.", not: "Model yüz ifadesini okur, kişinin gerçekte ne hissettiğini bilemez. Veri: RAF-DB, KDEF, ExpW." },
     { soru: "Uyanık mı, uykulu mu?", d: s.yorgunluk, a: "Doğruluk", sec: s.yorgunluk_secilen[0]?.secilen, yaz: (v) => "%" + sayi(100 * v), olcut: "doğruluk, hiç görülmemiş 48 kişi", metin: "Göz kapanma süreleri, göz açıklığı ve esneme kişinin kendi normaliyle karşılaştırılır; karar son bir dakikaya dayanır.", not: "Canlıda uykulu yazısı 0,65 eşiğiyle verilir: yanlış alarm azalır, bazı uykulular kaçar. Veri: UTA-RLDD." },
     { soru: "Odaklanmış mı, dikkati dağınık mı?", d: s.dikkat, a: "Test ROC-AUC", sec: s.dikkat_secilen[0]?.secilen, yaz: (v) => sayi(v, 2), olcut: "ROC-AUC, hiç görülmemiş 21 kişi (0,50 rastgele)", metin: "Son 10 saniyedeki baş, bakış ve yüz kası hareketleri değerlendirilir. Telefon ve başını çevirme doğrudan görülür; telefonlu kişilerin %85 kadarında telefon bulunur (COCO, telefonsuzların %2'sinde yanılır).", not: "Tek kişi için kesin hüküm vermez; sınıfın oranına ve değişimine bakılmalıdır. Veri: DAiSEE." },
     { soru: "Kişileri hangi model buluyor?", d: s.yolo ?? [], a: "AP", sec: sabit.modeller?.kisi ?? enIyi(s.yolo ?? [], "AP"), yaz: (v) => sayi(v, 3), olcut: "AP, COCO'dan rastgele 500 fotoğraf, yalnızca kişi", metin: "YOLOv8, YOLO11, YOLO26 ve transformer tabanlı RT-DETR aynı fotoğraflarda karşılaştırıldı. Sınıftaki kişi sayısı ve yüz kadrajları buradan gelir.", not: "Fark en çok uzaktaki küçük kişilerde: arka sıralar için en büyük model seçildi. Veri: COCO val2017, modellerin eğitimde görmediği fotoğraflar." },
     { soru: "Sensörler kaç kişi diyor?", d: s.kisi_sayisi, a: "Test MAE", sec: enIyi(s.kisi_sayisi, "Doğrulama MAE", -1), yaz: (v) => sayi(v, 2), olcut: "ortalama hata (kişi), hiç görülmemiş 9 gün; düşük olan iyi", metin: "CO₂, sıcaklık, nem, ışık ve havalandırmadan regresyon. Etiket kameranın sayımıdır.", not: "Sınıfta sensör olmadığı için canlı çalışmaz. Veri: SDU üniversite binası." },
+    { soru: "Klima açık mı?", d: klimaTablo, a: "F1", sec: "Extra Trees", yaz: (v) => sayi(v, 2), olcut: "F1, her gün kendisini görmemiş modelle (56 gün)", metin: "Sıcaklık ve nemin son bir saatteki değişimi, kişi sayısı, dış hava ve saatten sınıflandırma. Rastgele bölme sonucu şişirir; doğru sayı gün bazlı olandır.", not: "Hüseyin'in modeli. En çok kişi sayısına bakar; başka binada başarısı ölçülmedi. Klima kaydı şüpheli bulunan dönem dışarıda bırakıldı, orada modelin açık dediği anların çoğunda kayıt kapalı gösteriyor. Veri: CESI dersliği." },
+    { soru: "Sıcaklık sensörü sağlam mı?", d: arizaTablo, a: "Yanlış alarm, ders saati", kucuk: true, sec: "Uyarlanmış", yaz: (v) => "%" + sayi(100 * v), olcut: "sağlam sensöre yanlış alarm, 1 °C adımlı yedeklerle; düşük olan iyi", metin: `One-Class SVM yalnızca sağlam ölçümleri öğrenir. Bizim sensörlerin kaba adımına göre yeniden eğitildi. Sınıftaki sensörün yerine koridordaki gerçek sensör konunca ölçümlerin ${koridor === undefined ? "bir kısmında" : yuzde(koridor) + " kadarında"} fark ediyor.`, not: "Hüseyin'in modeli. Koridorun sıcaklığı sınıfınkine yakınken fark edilemez; gerçek arıza kaydı olmadığı için başka ölçüm yok. Veri: CESI dersliği." },
   ];
   $("#modeller").innerHTML = `<h2>Hangi modeller karşılaştırıldı, hangisi seçildi?</h2><p>Bütün sonuçlar modelin eğitimde hiç görmediği kişilerden, günlerden veya fotoğraflardan gelir. Mavi çubuk seçilen modeli gösterir.</p>` +
     bolum.filter((b) => b.d.length).map((b) => {
-      const ust = b.a === "Test MAE" ? Math.max(...b.d.map((m) => m[b.a])) : 1, sec = b.d.find((m) => m.Model === b.sec) ?? b.d[0];
+      const ust = b.kucuk || b.a === "Test MAE" ? Math.max(...b.d.map((m) => m[b.a])) : 1, sec = b.d.find((m) => m.Model === b.sec) ?? b.d[0];
       return `<section class="model"><div><h3>${b.soru}</h3><b class="buyuk">${b.yaz(sec[b.a])}</b><span class="olcut">${DERIN[sec.Model] ?? sec.Model}, ${b.olcut}</span><p>${b.metin}</p><p class="dipnot">${b.not}</p></div>
       <div class="satirlar">${b.d.map((m) => `<div class="${m === sec ? "sec" : ""}"><span>${(DERIN[m.Model] ?? m.Model).replace("Hiç öğrenmeyen (en sık sınıf)", "Hiç öğrenmeyen").replace("Hiç öğrenmeyen (", "Öğrenmeyen (")}</span><i style="--p:${(100 * m[b.a]) / ust}%"></i><b>${b.yaz(m[b.a])}</b></div>`).join("")}</div></section>`;
     }).join("");
@@ -258,11 +322,17 @@ async function baslat() {
 (async () => {
   akis();
   gecmisAl(); setInterval(gecmisAl, 5000);
-  new ResizeObserver(() => { if (!$("#canli").hidden) zamanCiz(); if (!$("#sensor").hidden) sensorCiz(); }).observe(document.body);
+  new ResizeObserver(() => { if (!$("#canli").hidden) zamanCiz(); if (!$("#sensor").hidden) sensorCiz(); if (!$("#sinif").hidden) klimaCiz(); }).observe(document.body);
   Promise.all([json("/sonuclar"), json("/sabit")]).then(([s, b]) => { sabit.modeller = b.modeller; modelCiz(s); }); // canlıda kullanılan YOLO işaretlensin
   sensor = await json("/sensor");
   $("#oda").innerHTML = [...new Set(sensor.map((s) => s.oda))].sort().map((o) => `<option value="${o}">${ODA[o] ?? o + ". oda"}</option>`).join("");
   gunler();
+  klima = await json("/sinif-gunler");
+  const gunleri = [...new Set(klima.map((s) => s.gun))], acik = gunleri.find((g) => klima.some((s) => s.gun === g && s.klima));
+  $("#kgun").innerHTML = gunleri.map((g) => `<option value="${g}">${new Date(g).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })}${klima.some((s) => s.gun === g && s.klima) ? ", klima çalışmış" : ""}</option>`).join("");
+  if (acik) $("#kgun").value = acik;
+  klimaSec();
+  setInterval(sinifAl, 5000);
   const h = location.hash.slice(2);
-  if (["sensor", "modeller"].includes(h)) ac(h);
+  if (["sensor", "sinif", "modeller"].includes(h)) ac(h);
 })();

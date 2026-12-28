@@ -1,0 +1,14 @@
+Model,Yedek sensörün adımı,"Yanlış alarm, ders saati","Yanlış alarm, ders dışı","Koridor sensörünü yakalama, ders saati","Koridor sensörünü yakalama, ders dışı"
+Özgün hassasiyetle eğitim,"0,01 °C (özgün)",0.0137,0.0185,0.4506,0.3278
+Özgün hassasiyetle eğitim,"0,1 °C",0.0336,0.2174,0.4788,0.5755
+Özgün hassasiyetle eğitim,"0,5 °C",0.1382,0.4855,0.5826,0.8522
+Özgün hassasiyetle eğitim,1 °C,0.3133,0.6336,0.6684,0.8574
+Bizim sensörlere uyarlanmış,"0,1 °C",0.0042,0.0024,0.3832,0.2371
+Bizim sensörlere uyarlanmış,"0,5 °C",0.0073,0.0206,0.3924,0.2399
+Bizim sensörlere uyarlanmış,1 °C,0.0087,0.0078,0.3848,0.2273
+"Uyarlanmış, yalnız Orta yedek","0,1 °C",0.0089,0.002,0.2045,0.2998
+"Uyarlanmış, yalnız Orta yedek","0,5 °C",0.0129,0.0172,0.2323,0.2835
+"Uyarlanmış, yalnız Orta yedek",1 °C,0.0125,0.01,0.2139,0.2842
+"Uyarlanmış, yalnız Sağ yedek","0,1 °C",0.0006,0.0013,0.223,0.1289
+"Uyarlanmış, yalnız Sağ yedek","0,5 °C",0.0028,0.0154,0.2444,0.1384
+"Uyarlanmış, yalnız Sağ yedek",1 °C,0.0073,0.0105,0.2544,0.1465

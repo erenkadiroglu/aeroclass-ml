@@ -60,7 +60,7 @@ aside{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;gap:18px;ove
 svg text{font:13px Hanken,sans-serif;fill:var(--ikincil)}
 .dip{grid-column:1/-1;font-size:13px;color:var(--ikincil)}
 
-#sensor,#modeller{padding:32px max(24px,calc(50vw - 640px)) 48px;width:100%}
+#sensor,#sinif,#modeller{padding:32px max(24px,calc(50vw - 640px)) 48px;width:100%}
 .giris h2,#modeller>h2{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
 .giris p,#modeller>p{max-width:70ch;margin-top:10px;color:var(--ikincil)}
 .alanlar{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px}
@@ -72,7 +72,15 @@ select{background:var(--yuzey);border:1px solid #9aa99f;border-radius:7px;paddin
 .rakamlar [data-r=tahmin]{border-color:var(--d0)}
 .rakamlar span{display:block;font-size:15px;color:var(--ikincil)}
 .rakamlar b{font-size:64px;line-height:1}
-#gunluk{display:block;width:100%;height:340px}
+#gunluk,#kgunluk{display:block;width:100%;height:340px}
+#sinif .rakamlar b{font-size:52px}
+.giris .ikinci{font-size:24px}
+#k-alt{color:var(--ikincil)}
+.simdi{display:grid;grid-template-columns:repeat(3,1fr);gap:0 28px;background:var(--koyu);color:#fff;border-radius:10px;padding:18px 22px;margin:22px 0 40px}
+.simdi span,.simdi small{display:block;font-size:15px;color:#dce6e0}
+.simdi b{display:block;font-size:30px;line-height:1.15;margin:2px 0}
+.simdi p{grid-column:1/-1}
+.simdi div+p{margin-top:12px;font-size:14px;color:#dce6e0}
 .oynat{display:flex;gap:16px;align-items:center;margin-top:8px}
 .oynat button{background:var(--koyu);color:#fff;border:0;border-radius:7px;padding:10px 18px;min-height:44px;flex:none}
 .oynat input{flex:1;accent-color:var(--koyu);height:32px}
@@ -95,7 +103,8 @@ select{background:var(--yuzey);border:1px solid #9aa99f;border-radius:7px;paddin
  .sahne{aspect-ratio:16/9;min-height:0}
  .rakamlar{grid-template-columns:repeat(2,1fr);gap:18px 20px}.rakamlar b{font-size:48px}
  .model{grid-template-columns:minmax(0,1fr)}
+ .simdi{grid-template-columns:minmax(0,1fr);gap:12px}
 }
-@media(max-width:520px){header,#canli{padding-inline:16px}#sensor,#modeller{padding-inline:16px}.satirlar div,.ince div,.model .satirlar div{grid-template-columns:112px minmax(0,1fr) 50px}}
+@media(max-width:520px){header,#canli{padding-inline:16px}#sensor,#sinif,#modeller{padding-inline:16px}.satirlar div,.ince div,.model .satirlar div{grid-template-columns:112px minmax(0,1fr) 50px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(max-width:760px){header{padding-block:0}nav{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px}nav button{white-space:nowrap;padding-block:12px 10px}#hal{margin-left:auto}}
+@media(max-width:760px){header{padding-block:0}nav{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px}nav button{white-space:nowrap;flex:none;padding-block:12px 10px}#hal{margin-left:auto}}

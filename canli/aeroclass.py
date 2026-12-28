@@ -88,6 +88,9 @@ class Ayarlar:
     sinif: str
     kamera: str = ""  # RTSP_URL: kişi sayım servisinin kamerası
     onizleme: str = ""  # PREVIEW_URL: servisin görüntüsü için elle yazılmış adres (telefonun eriştiği)
+    sensor_kok: str = "aeroforge/aeroclass/d101"  # SENSOR_ROOT: ESP32 düğümlerinin başlık kökü ("" = kapalı)
+    kayit: Path | None = None  # RECORD_DB: kayıt servisinin veritabanı (sinif_durumu geçmişi buradan okur)
+    konum: str = ""  # SINIF_KONUM: "enlem,boylam"; dış hava için (sinif_durumu/hava.py)
 
     @property
     def kok(self) -> str:
@@ -118,6 +121,11 @@ class Ayarlar:
             sinif=e.get("ROOM_ID") or "sinif-101",
             kamera=e.get("RTSP_URL", ""),
             onizleme=e.get("PREVIEW_URL", "").rstrip("/"),
+            sensor_kok=""
+            if (k := e.get("SENSOR_ROOT") or cls.sensor_kok) in ("0", "-")
+            else k.removesuffix("#").rstrip("/"),
+            kayit=yol.parent / (e.get("RECORD_DB") or "data/aeroclass.db"),
+            konum=e.get("SINIF_KONUM", ""),
         )
 
 

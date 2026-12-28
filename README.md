@@ -1,6 +1,6 @@
 # AeroClass ML: Sınıftaki insanların durumu
 
-BİL 415 Makine Öğrenmesi dersi projesinin "insanlar ne durumda?" bölümü. Hazırlayan: **Eren KADİROĞLU**
+BİL 415 Makine Öğrenmesi dersi projesi. "İnsanlar ne durumda?" bölümü: **Eren KADİROĞLU** · "Sınıf ne durumda?" bölümü (klima, sensör arızası, kümeleme): **Hüseyin**
 
 | Bölüm | Soru | Veri (tamamı gerçek) | Yöntem |
 |---|---|---|---|
@@ -8,6 +8,7 @@ BİL 415 Makine Öğrenmesi dersi projesinin "insanlar ne durumda?" bölümü. H
 | [`yorgunluk/`](yorgunluk) | Uyanık mı, uykulu mu? | UTA-RLDD | Yüz noktaları + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`dikkat/`](dikkat) | Odaklanmış mı, dikkati dağınık mı? | DAiSEE | Baş/göz hareketi + NB/LR/KNN/karar ağacı/RF/SVM/oylama |
 | [`kisi_sayisi/`](kisi_sayisi) | Sensörler kaç kişi diyor? | SDU üniversite binası; etiket: kamera sayımı | Doğrusal/polinom/Ridge/Lasso/karar ağacı/RF/SVR |
+| [`sinif_durumu/`](sinif_durumu) (Hüseyin) | Klima açık mı, sıcaklık sensörü sağlam mı, sınıf genel olarak ne durumda? | CESI dersliği (Fransa) | Extra Trees, One-Class SVM, K-means |
 
 Ayrıntılı plan: [docs/PLAN.md](docs/PLAN.md) · Veri kaynakları: [docs/VERI_KAYNAKLARI.md](docs/VERI_KAYNAKLARI.md)
 
@@ -34,6 +35,9 @@ python yorgunluk/egit.py --olcum veri/rldd_olcum
 ```
 ```bash
 python dikkat/egit.py --veri veri/daisee
+```
+```bash
+python sinif_durumu/degerlendir.py
 ```
 ```bash
 python -m pytest testler
@@ -108,6 +112,32 @@ python canli/calistir.py --aeroclass D:\AeroClass-main\vision\.env
   `.env`'inde `PREVIEW_URL` yazılıysa o bilgisayar adresi kullanılır. İlk çalıştırmada Windows Güvenlik Duvarı sorarsa "Özel ağlar"a izin verilir.
   Görüntü göndermemek için `--aeroclass-port 0`.
 - Biçim AeroClass deposunda `docs/MQTT_SOZLESMESI.md` ("Kamera analizi"); kod `canli/aeroclass.py`.
+
+### Sınıf durumu (sensörlerden)
+
+`--aeroclass` ile başlayınca, `modeller/sinif_durumu.npz` varsa, Hüseyin'in üç modeli de çalışır: AeroClass düğümlerinin
+son 70 dakikası, kameranın kişi sayısı ve dış havadan klima, sıcaklık sensörü ve genel durum. Sonuç panelin **Klima ve
+sınıf durumu** sekmesinde ve AeroClass uygulamasının **Analiz** ekranında görünür. Sensör yoksa canlı bölüm bunu yazar;
+sekmenin altında gerçek CESI günleri oynatılır.
+
+- Dış hava için `vision/.env` dosyasına `SINIF_KONUM=enlem,boylam` yazılır; Open-Meteo'ya 0,1 dereceye yuvarlanarak gider.
+- Geçmiş, AeroClass kayıt servisinin veritabanından yalnızca okunur; program yeniden başlayınca 70 dakika beklenmez.
+- DHT11'lerin kalıcı sapması ilk 6 saatlik ortak ölçümden kendiliğinden bulunur ve `veri/canli/sinif_kalibrasyon.json`
+  dosyasına yazılır. Sensör yeri değişirse yenilenir:
+
+```bash
+python sinif_durumu/sinif_servis.py --aeroclass D:\AeroClass-main\vision\.env --kalibre
+```
+
+Model dosyasını yeniden üretmek için önce Hüseyin'in kaydı dönüştürülür (scikit-learn 1.9.1 gerekir), sonra arıza
+modeli bizim sensörlere uyarlanır:
+
+```bash
+python sinif_durumu/donustur.py aeroclass_modeller.joblib
+```
+```bash
+python sinif_durumu/ariza_uyarla.py
+```
 
 ## Lisans
 

@@ -12,6 +12,7 @@
   <nav role="tablist" aria-label="Bölümler">
     <button role="tab" id="s-canli" aria-controls="canli" aria-selected="true">Canlı</button>
     <button role="tab" id="s-sensor" aria-controls="sensor" aria-selected="false">Sensörden kişi sayısı</button>
+    <button role="tab" id="s-sinif" aria-controls="sinif" aria-selected="false">Klima ve sınıf durumu</button>
     <button role="tab" id="s-modeller" aria-controls="modeller" aria-selected="false">Modeller</button>
   </nav>
   <p id="hal" data-hal="bekle" role="status">Bağlanıyor</p>
@@ -73,6 +74,30 @@
   <section class="grafik">
     <svg id="gunluk" role="img" aria-label="Gün boyunca kamera sayımı ve sensör tahmini"></svg>
     <div class="oynat"><button id="oynat" aria-pressed="false">Günü oynat</button><input id="kaydir" type="range" min="0" max="100" value="0" aria-label="Günün saati"></div>
+  </section>
+</main>
+
+<main id="sinif" role="tabpanel" aria-labelledby="s-sinif" hidden>
+  <section class="giris">
+    <h2>Klima açık mı, sınıf ne durumda?</h2>
+    <p>Klimayı Extra Trees, sıcaklık sensörünün sağlamlığını One-Class SVM, sınıfın genel durumunu K-means söyler. Girdi: son 70 dakikanın sıcaklık ve nemi, kişi sayısı ve dış hava. Bu bölümü Hüseyin hazırladı.</p>
+  </section>
+  <section class="simdi" id="sinif-simdi" aria-live="polite"></section>
+  <section class="giris">
+    <h2 class="ikinci">Gerçek bir derslikte bir gün</h2>
+    <p>CESI dersliği, Fransa, 2022. Klimanın gerçek durumu panelinden okunmuştur; her gün, o günü eğitimde görmemiş bir modelle tahmin edildi.</p>
+    <div class="alanlar"><label for="kgun">Gün<select id="kgun"></select></label></div>
+  </section>
+  <section class="rakamlar">
+    <div><span>Saat</span><b id="k-saat">00:00</b></div>
+    <div><span>Kişi</span><b id="k-kisi">0</b></div>
+    <div data-r="kamera"><span>Klima paneli</span><b id="k-gercek">–</b></div>
+    <div data-r="tahmin"><span>Modelin tahmini</span><b id="k-tahmin">–</b></div>
+  </section>
+  <p id="k-alt"></p>
+  <section class="grafik">
+    <svg id="kgunluk" role="img" aria-label="Gün boyunca klimanın gerçek ve tahmin edilen durumu ile kişi sayısı"></svg>
+    <div class="oynat"><button id="koynat" aria-pressed="false">Günü oynat</button><input id="kkaydir" type="range" min="0" max="59" value="0" aria-label="Günün saati"></div>
   </section>
 </main>
 

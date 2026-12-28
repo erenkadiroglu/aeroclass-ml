@@ -51,12 +51,15 @@ def sonuclar() -> dict:
         "dikkat_secilen": _tablo(s / "dikkat" / "secilen.csv"),
         "kisi_sayisi": _tablo(s / "kisi_sayisi" / "modeller.csv"),
         "yolo": _tablo(s / "canli" / "yolo.csv"),
+        "klima": _tablo(s / "sinif_durumu" / "klima.csv"),
+        "ariza": _tablo(s / "sinif_durumu" / "ariza.csv"),
     }
 
 
 class Panel:
     def __init__(self, durumlar: list[str], ifadeler: list[str], modeller: dict[str, str], port: int = 8765) -> None:
         self.sabit = {"durumlar": durumlar, "ifadeler": ifadeler, "modeller": modeller}
+        self.sinif = lambda: None  # sensörlerden klima, sensör arızası ve genel durum (sinif_servis.py); servis yoksa boş
         self.kilit, self.yeni = threading.Lock(), threading.Condition()
         self.kare: np.ndarray | None = None
         self.no, self.bilgi, self.kod = 0, {}, (0, b"")
@@ -135,6 +138,10 @@ class Panel:
                 return self._json(i, sonuclar())
             if u.path == "/sensor":
                 return self._json(i, _tablo(KOK / "sonuclar" / "kisi_sayisi" / "test_tahminleri.csv"))
+            if u.path == "/sinif":
+                return self._json(i, self.sinif())
+            if u.path == "/sinif-gunler":
+                return self._json(i, _tablo(KOK / "sonuclar" / "sinif_durumu" / "klima_gunler.csv"))
             yol = (ARAYUZ / (u.path.lstrip("/") or "index.html")).resolve()
             if ARAYUZ not in yol.parents or yol.suffix not in TUR or not yol.is_file():
                 return self._gonder(i, 404, "text/plain", b"")
