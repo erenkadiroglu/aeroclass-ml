@@ -12,6 +12,17 @@ import numpy as np
 
 KOK = Path(__file__).resolve().parents[1]
 SINIFLAR = ["şaşkın", "korkmuş", "iğrenmiş", "mutlu", "üzgün", "kızgın", "nötr"]
+# Sınıfta gösterilen dört grup. Model yedi ifadeyle eğitilir ve ölçülür (RAF-DB, KDEF); panel ders için anlamlı gruplara toplar.
+# Korkmuş, şaşkınla birlikte "şaşırmış"tır: sınıfta korkuya nadiren rastlanır ve iki ifade yüzde en çok karışan çifttir.
+# Gruplar sonuçlara bakmadan, ifadelerin anlamına göre belirlendi; bir grubun olasılığı üyelerinin olasılıkları toplamıdır.
+GRUPLAR = {"olumlu": ["mutlu"], "nötr": ["nötr"], "şaşırmış": ["şaşkın", "korkmuş"], "olumsuz": ["üzgün", "kızgın", "iğrenmiş"]}
+GRUP_ADLARI = list(GRUPLAR)
+GRUP_MATRISI = np.array([[s in GRUPLAR[g] for s in SINIFLAR] for g in GRUP_ADLARI], dtype=np.float32)  # 4×7
+
+
+def grupla(olasilik: np.ndarray) -> np.ndarray:
+    """Yedi ifade olasılığı (son eksen) → dört grup olasılığı."""
+    return olasilik @ GRUP_MATRISI.T
 
 
 def yarim_duyarlik(yol: Path) -> Path:

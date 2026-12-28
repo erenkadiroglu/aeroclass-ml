@@ -34,7 +34,7 @@ epoch sn), böylece tablolar doğrudan birleşir.
 | `kisi_kamera` | Kameranın saydığı kişi | Hüseyin, Emine |
 | `kisi_sensor` | C modelinin tahmini (canlıda boş; sensör yok) | — |
 | `yuz_sayisi`, `kapsama` | Analiz edilen yüz ve bunun kişi sayısına oranı | Emine (güvenilmez dakikaları elemek için) |
-| `ifade_*` (7 sütun) | İfade dağılımı, toplamı 1 | Emine |
+| `ifade_*` (7 sütun) | İfade dağılımı, toplamı 1 (paneldeki dört grup bu sütunların toplamıdır, aşağıda) | Emine |
 | `yorgunluk`, `enerji` | Ortalama olasılık, 0–1 | Emine |
 | `odaklanmis`, `dikkati_daginik`, `uykulu` | Yüzü okunan kişilerdeki oran, toplamı 1 | Emine: "ortamın dikkate etkisi" regresyonunun hedefi |
 
@@ -293,6 +293,24 @@ içeriyor; keskin yüzde fark yok. Sonuçlardan önce yazılan ikinci kural: se�
 Korkmuş yine en zor sınıf: RAF-DB'de %77 → %76 (74 fotoğraf), KDEF'te %76 → %75. Küçültme gerçek kameranın bulanıklığını, sıkıştırmasını
 ve ışığını tam taklit etmez; bunu canlı sınav (madde 6) ölçecek. Küçültmeli ağların dosyaları bilgisayarda yoksa canlı program
 kendiliğinden önceki üçlüyü kullanır.
+
+**Panelde dört grup.** Model yedi ifadeyle eğitilir, seçilir ve ölçülür; literatürle karşılaştırma bunu gerektirir. Ama sınıfta korkuya
+nadiren rastlanır, korkmuş ile şaşkın da yüzde en çok karışan çifttir (ikisinde de kaşlar kalkar, gözler açılır). Bu yüzden panel yedi
+ifadeyi ders için anlamlı dört gruba toplar: **olumlu** (mutlu), **nötr**, **şaşırmış** (şaşkın, korkmuş), **olumsuz** (üzgün, kızgın,
+iğrenmiş). Gruplar sonuçlara bakmadan, ifadelerin anlamına göre belirlendi; bir grubun olasılığı üyelerinin olasılıkları toplamıdır
+(`canli/duygu_modeli.py`, `grupla`). Korkuyu eğitimden çıkarmak yerine bu yol seçildi: çıkarılsa model korkmuş bir yüzü yine görür ve
+onu başka bir ifadeye yazar, hata yalnızca gizlenir. Dakikalık kayıttaki yedi `ifade_*` sütunu değişmedi. Ölçüm (`duygu/gruplar.py`,
+canlıdaki üçlü, %95 aralık RAF-DB'de fotoğraf, KDEF'te kişi yeniden örneklenerek):
+
+| Test | Yüz | 7 ifade | 4 grup (%95 aralık) | Olumlu | Nötr | Şaşırmış | Olumsuz | Hep "olumlu" diyen |
+|---|---|---|---|---|---|---|---|---|
+| RAF-DB | Keskin | 0,928 | **0,942** (0,934 / 0,950) | 0,96 | 0,92 | 0,93 | 0,94 | 0,386 |
+| RAF-DB | 48 piksel | 0,921 | 0,938 (0,929 / 0,946) | 0,96 | 0,93 | 0,91 | 0,92 | 0,386 |
+| KDEF | Keskin | 0,925 | **0,970** (0,947 / 0,989) | 1,00 | 0,94 | 0,96 | 0,98 | 0,143 |
+| KDEF | 48 piksel | 0,920 | 0,967 (0,946 / 0,983) | 1,00 | 0,93 | 0,95 | 0,98 | 0,143 |
+
+Gruplar ayrıntıyı azaltır: korkmuş ile şaşkın panelde ayrılmaz. Kalan hataların çoğu nötr ile olumsuz arasındadır (RAF-DB'de nötrlerin
+%5'i olumsuz, olumsuzların %4'ü nötr okunuyor); ince bir üzüntü ile ifadesiz yüzü ayırmak zordur.
 
 **Hız.** CLIP ViT-L 303 milyon parametrelidir (ONNX 1,2 GB), ViT-B 86 milyon (0,34 GB). 4 çekirdekli bir işlemcide ViT-L yüz başına
 yaklaşık 1,4 saniye sürer (yüz ve aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade ayrı bir iş parçacığında okunur,

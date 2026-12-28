@@ -32,7 +32,7 @@ KOK = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KOK / "yorgunluk"), str(KOK / "canli")]
 from hizala import hizala  # noqa: E402
 
-from duygu_modeli import SINIFLAR, Birlesik, varsayilan  # noqa: E402
+from duygu_modeli import GRUP_ADLARI, SINIFLAR, Birlesik, grupla, varsayilan  # noqa: E402
 from oznitelik import ADLAR, KAYMA_SN, KOLONLAR, NORMAL_SN, PENCERE_SN, kalibre, pencere_oznitelik  # noqa: E402
 from panel import Panel  # noqa: E402
 from yuz import AGIZ, SAG_GOZ, SOL_GOZ, SUTUNLAR, YuzOlcer, model_yolu  # noqa: E402
@@ -401,7 +401,7 @@ def panel_bilgisi(a: Analiz, boyut: tuple[int, int], t: float, fps: float) -> di
             "kutu": [round(float(v), 4) for v in k.kutu / [X, Y, X, Y]],
             "yuz_kutu": [round(float(v), 4) for v in np.array(k.yuz_kutu) / [X, Y, X, Y]] if t - k.yuz_son <= 2 else None,
             "yuz": yuz,
-            "ifade": o.round(3).tolist() if yuz else None,
+            "ifade": grupla(o).round(3).tolist() if yuz else None,  # panel dört grubu gösterir (olumlu, nötr, şaşırmış, olumsuz)
             "yorgun": round(k.yorgun, 3) if yuz and k.yorgun is not None else None,
             "durum": DURUMLAR.index(durum) if durum else None,
             "neden": neden,
@@ -479,9 +479,9 @@ def ciz(kare: np.ndarray, a: Analiz, t: float, fps: float, font) -> np.ndarray:
         cv2.rectangle(kare, (x1, y1), (x2, y2), (200, 160, 60), 2)
         durum = " · ".join(filter(None, a.durumu(k, t) or ("ölçülüyor",)))
         if t - k.yuz_son <= 2 and k.duygu:
-            o = np.mean(k.duygu, axis=0)
+            o = grupla(np.mean(k.duygu, axis=0))
             yorgun = "ölçülüyor" if k.yorgun is None else f"%{100 * k.yorgun:.0f}"
-            s += [(x1 + 4, y1 + 4, f"{SINIFLAR[int(o.argmax())]} %{100 * o.max():.0f}"), (x1 + 4, y1 + 32, f"yorgunluk: {yorgun}"), (x1 + 4, y1 + 60, f"durum: {durum}")]
+            s += [(x1 + 4, y1 + 4, f"{GRUP_ADLARI[int(o.argmax())]} %{100 * o.max():.0f}"), (x1 + 4, y1 + 32, f"yorgunluk: {yorgun}"), (x1 + 4, y1 + 60, f"durum: {durum}")]
         else:
             s.append((x1 + 4, y1 + 4, "yüz okunamıyor" if durum == "ölçülüyor" else f"durum: {durum}"))
     return yazi(kare, s, font)
@@ -511,7 +511,7 @@ def main() -> None:
     if not p.goster:
         import webbrowser
 
-        panel = Panel(DURUMLAR, SINIFLAR, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.port)
+        panel = Panel(DURUMLAR, GRUP_ADLARI, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.port)
         print("Panel:", panel.adres, flush=True)
         webbrowser.open(panel.adres)
     no, t, zaman = 0, 0.0, deque(maxlen=30)

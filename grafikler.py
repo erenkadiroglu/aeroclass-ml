@@ -220,6 +220,8 @@ def duygu() -> None:
         a.tick_params(length=0)
         a.set_title("Uzaktaki öğrenci: yüz küçüldükçe ifade doğruluğu")
         kaydet(f, b, "5_yuz_boyutu")
+    if (KOK / b / "hata_matrisi_gruplar_raf.csv").exists():  # panelde gösterilen dört grup (duygu/gruplar.py)
+        matris(b, "6_gruplar", np.loadtxt(KOK / b / "hata_matrisi_gruplar_raf.csv", delimiter=","), ["Olumlu", "Nötr", "Şaşırmış", "Olumsuz"], "Panelde gösterilen dört grup, RAF-DB testi")
 
 
 def dikkat() -> None:
