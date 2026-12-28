@@ -16,7 +16,8 @@ Keskin hâl de canlıdaki gibi cv2 ile yeniden hesaplanır (<ad>_pxkeskin.npz).
 piksellik hâllerinde macro-F1 ortalaması, yani canlıdaki yüz aralığı. Açgözlü seçim birlestir.py ile aynıdır (en az 0,002 artış).
 32 piksel bilgi içindir: seçilen grubun 32 pikseldeki doğrulama doğruluğu, eski grubun 48 pikseldekinden düşük değilse canlıda ifade
 okunan en küçük yüz 32 piksele indirilebilir. Test her boyutta bir kez raporlanır, önceki gruba göre fark %95 aralığıyla verilir
-(RAF-DB fotoğraf, KDEF kişi yeniden örneklenerek).
+(RAF-DB fotoğraf, KDEF kişi yeniden örneklenerek). Seçilen grup sonuclar/duygu/cozunurluk_secilen.csv dosyasına yazılır; canlı
+program (canli/duygu_modeli.py, varsayilan) dosyaları bilgisayarda varsa bu grubu kullanır.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ import json
 import cv2
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 
 from kdef import liste as kdef_liste
 from veri import KOK, liste
@@ -130,7 +131,12 @@ def sec(adaylar: list[str], onceki: list[str]) -> None:
     yeni32 = s[(s.Grup == "seçilen") & (s["Yüz (piksel)"] == 32)]["Doğrulama doğruluk"].iloc[0]
     print(f"32 piksel: seçilen grup doğrulamada {yeni32:.3f}, önceki grup 48 pikselde {eski48:.3f} ->", "en küçük yüz 32'ye inebilir" if yeni32 >= eski48 else "48'de kalır")
     s.to_csv(KOK / "sonuclar" / "duygu" / "cozunurluk_secim.csv", index=False)
-    pd.DataFrame({"Model": [" + ".join(grup)], "Ölçüt": [yol[-1][1]], "En küçük yüz": [32 if yeni32 >= eski48 else 48]}).to_csv(KOK / "sonuclar" / "duygu" / "cozunurluk_secilen.csv", index=False)
+    o = {x: tahmin(grup, None, x) for x in y}  # keskin yüz, canlıdaki cv2 hattı: panel ve grafikler bu satırı gösterir
+    pd.DataFrame({"Model": [" + ".join(grup)], "Ölçüt": [yol[-1][1]], "En küçük yüz": [32 if yeni32 >= eski48 else 48],
+                  "Doğrulama F1": [f1_score(y["dogrulama"], o["dogrulama"], average="macro")], "Doğruluk": [accuracy_score(y["test"], o["test"])],
+                  "F1 (macro)": [f1_score(y["test"], o["test"], average="macro")], "KDEF doğruluk": [accuracy_score(y["test_kdef"], o["test_kdef"])]}
+                 ).round(4).to_csv(KOK / "sonuclar" / "duygu" / "cozunurluk_secilen.csv", index=False)
+    np.savetxt(KOK / "sonuclar" / "duygu" / "hata_matrisi_secilen.csv", confusion_matrix(y["test"], o["test"]), fmt="%d", delimiter=",")
 
 
 def main() -> None:

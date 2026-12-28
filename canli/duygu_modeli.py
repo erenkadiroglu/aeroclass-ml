@@ -74,11 +74,14 @@ class Birlesik:
 
 
 def varsayilan() -> list[Path]:
-    """Doğrulama kümesindeki sıraya göre, dosyaları bu bilgisayarda bulunan en iyi model ya da model grubu."""
-    tablo = KOK / "sonuclar" / "duygu" / "birlestirme.csv"
-    if tablo.exists():
-        with tablo.open(encoding="utf-8") as f:
-            for s in sorted(csv.DictReader(f), key=lambda s: -float(s["Doğrulama F1"])):
+    """Dosyaları bu bilgisayarda bulunan en iyi model ya da model grubu. Önce, keskin ve 80/64/48 piksellik yüzlerin doğrulamasıyla
+    seçilen grup (cozunurluk_secilen.csv, duygu/cozunurluk.py); dosyaları yoksa keskin doğrulamadaki sıra (birlestirme.csv)."""
+    for tablo, olcut in (("cozunurluk_secilen.csv", "Ölçüt"), ("birlestirme.csv", "Doğrulama F1")):
+        yol = KOK / "sonuclar" / "duygu" / tablo
+        if not yol.exists():
+            continue
+        with yol.open(encoding="utf-8") as f:
+            for s in sorted(csv.DictReader(f), key=lambda s: -float(s[olcut])):
                 yollar = [KOK / "modeller" / f"duygu_{ad}.onnx" for ad in s["Model"].split(" + ")]
                 if all(y.exists() for y in yollar):
                     return yollar

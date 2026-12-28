@@ -168,23 +168,27 @@ def duygu() -> None:
     if not (KOK / b / "derin.csv").exists():
         print("duygu: derin.csv yok, atlandı")
         return
-    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception", "convnext": "ConvNeXt", "efficientnet": "EfficientNetV2", "convnext_base": "ConvNeXt-Base", "swin": "Swin-B", "clip_vit": "CLIP ViT-B/16", "clip_vit_l": "CLIP ViT-L/14", "siglip_l": "SigLIP 2 ViT-L/16", "dfn_vit_l": "DFN CLIP ViT-L/14", "clip_vit_kdef": "CLIP ViT-B/16 + KDEF", "clip_vit_l_kdef": "CLIP ViT-L/14 + KDEF", "clip_vit_kdef_expw": "CLIP ViT-B/16 + KDEF + ExpW", "clip_vit_l_kdef_expw": "CLIP ViT-L/14 + KDEF + ExpW"}
+    ad = {"cnn": "CNN (sıfırdan)", "vgg19": "VGG19", "resnet50": "ResNet50", "xception": "Xception", "convnext": "ConvNeXt", "efficientnet": "EfficientNetV2", "convnext_base": "ConvNeXt-Base", "swin": "Swin-B", "clip_vit": "CLIP ViT-B/16", "clip_vit_l": "CLIP ViT-L/14", "siglip_l": "SigLIP 2 ViT-L/16", "dfn_vit_l": "DFN CLIP ViT-L/14", "clip_vit_kdef": "CLIP ViT-B/16 + KDEF", "clip_vit_l_kdef": "CLIP ViT-L/14 + KDEF", "clip_vit_kdef_expw": "CLIP ViT-B/16 + KDEF + ExpW", "clip_vit_l_kdef_expw": "CLIP ViT-L/14 + KDEF + ExpW", "clip_vit_kdef_kucuk": "CLIP ViT-B/16 + KDEF, küçültme", "clip_vit_l_kdef_kucuk": "CLIP ViT-L/14 + KDEF, küçültme"}
     g, d = pd.read_csv(KOK / b / "geleneksel.csv"), pd.read_csv(KOK / b / "derin.csv")
-    if (KOK / b / "birlestirme.csv").exists():
-        grup = pd.read_csv(KOK / b / "birlestirme.csv").sort_values("Doğrulama F1", ascending=False).iloc[:1]
-        if " + " in grup.Model.iloc[0]:
-            ad["birlesik"] = f"{grup.Model.iloc[0].count(' + ') + 1} ağın ortalaması"
-            d = pd.concat([d, grup.assign(Model="birlesik")])
+    secilen, matris_adi = None, None
+    for tablo, ek in (("cozunurluk_secilen.csv", "secilen"), ("birlestirme.csv", "birlesik")):  # canlıdaki grup: duygu/cozunurluk.py, yoksa birlestir.py
+        if (KOK / b / tablo).exists():
+            grup = pd.read_csv(KOK / b / tablo).sort_values("Ölçüt" if ek == "secilen" else "Doğrulama F1", ascending=False).iloc[:1]
+            if " + " in grup.Model.iloc[0]:
+                ad["birlesik"] = f"{grup.Model.iloc[0].count(' + ') + 1} ağın ortalaması"
+                d, secilen, matris_adi = pd.concat([d, grup[d.columns.intersection(grup.columns)].assign(Model="birlesik")]), "birlesik", ek
+                break
     d = d.reset_index(drop=True)
-    secilen = d.loc[d["Doğrulama F1"].idxmax(), "Model"]  # seçim doğrulama kümesine göre, teste göre değil
+    secilen = secilen or d.loc[d["Doğrulama F1"].idxmax(), "Model"]  # seçim doğrulama kümesine göre, teste göre değil
     t = pd.concat([g[~g.Model.str.contains("öğrenmeyen")], d.assign(Model=d.Model.map(ad))])
     sans = 100 * g.loc[g.Model.str.contains("öğrenmeyen"), "Doğruluk"].iloc[0]
     cubuk(b, "1_modeller", t.Model.tolist(), (100 * t["Doğruluk"]).tolist(), "Yüz ifadesi: RAF-DB testinde 3.068 fotoğraf", "Doğruluk (%)", (ad[secilen],), cizgi=(sans, f"Hep 'mutlu' diyen: %{tr(sans)}"), yazi=lambda v: "%" + tr(v))
     cubuk(b, "2_modeller_f1", t.Model.tolist(), t["F1 (macro)"].tolist(), "Yüz ifadesi: her sınıfa eşit ağırlık", "Macro-F1", (ad[secilen],))
-    matris(b, "3_hata_matrisi", np.loadtxt(KOK / b / f"hata_matrisi_{secilen}.csv", delimiter=","), DUYGULAR, ad[secilen])
+    matris(b, "3_hata_matrisi", np.loadtxt(KOK / b / f"hata_matrisi_{matris_adi or secilen}.csv", delimiter=","), DUYGULAR, ad[secilen])
     if (KOK / b / "kdef.csv").exists():  # poz verilmiş yüzler: RAF-DB ile eğitilen ağ ve KDEF eklenen seçim, sınıf sınıf
         k = pd.read_csv(KOK / b / "kdef.csv").set_index("Model")
-        eski, yeni = k.loc["clip_vit_l"], k.loc[k.index[k.index.str.contains(r"\+")][0]] if k.index.str.contains(r"\+").any() else k.iloc[-1]
+        canli = grup.Model.iloc[0].replace(" + ", "+") if secilen == "birlesik" else secilen
+        eski, yeni = k.loc["clip_vit_l"], k.loc[canli] if canli in k.index else k.iloc[-1]
         f, a = plt.subplots(figsize=(9, 5.2))
         y = np.arange(len(DUYGULAR))[::-1]
         a.barh(y + 0.19, 100 * eski[DUYGULAR], 0.36, color=SOLUK, label=f"Yalnız RAF-DB (%{tr(100 * eski['Doğruluk'])})")
@@ -200,6 +204,22 @@ def duygu() -> None:
         a.set_axisbelow(True)
         a.spines["bottom"].set_visible(False)
         kaydet(f, b, "4_kdef_siniflar")
+    if (KOK / b / "cozunurluk_secim.csv").exists():  # uzaktaki öğrenci: yüz küçüldükçe doğruluk (duygu/cozunurluk.py)
+        c = pd.read_csv(KOK / b / "cozunurluk_secim.csv")
+        boy = ["32", "48", "64", "80", "keskin"]
+        f, a = plt.subplots(figsize=(8, 4.6))
+        for grup_adi, r, yazi in (("önceki", SOLUK, "Önceki grup"), ("seçilen", MAVI, "Yeni grup (iki ağ küçültmeyle eğitildi)")):
+            v = 100 * c[c.Grup == grup_adi].set_index(c[c.Grup == grup_adi]["Yüz (piksel)"].astype(str)).loc[boy, "RAF-DB test"]
+            a.plot(range(len(boy)), v, color=r, lw=2.5, marker="o", ms=8, label=yazi)
+            a.text(-0.12, v.iloc[0], "%" + tr(v.iloc[0]), color=YAZI if r == MAVI else IKINCIL, ha="right", va="center", fontsize=10)
+        a.set(xticks=range(len(boy)), xticklabels=["32 px", "48 px", "64 px", "80 px", "Keskin"], xlim=(-0.6, 4.3), xlabel="Yüzün kameradaki genişliği", ylabel="RAF-DB test doğruluğu (%)")
+        a.axvspan(0.75, 3.5, color=IZGARA, alpha=0.5, lw=0)
+        a.text(2.1, a.get_ylim()[1] - 0.1, "Tapo C200, 2–5 m uzaklık", color=IKINCIL, ha="center", va="top", fontsize=10)
+        a.legend(loc="lower right", frameon=False)
+        a.grid(axis="y", color=IZGARA, lw=0.8)
+        a.tick_params(length=0)
+        a.set_title("Uzaktaki öğrenci: yüz küçüldükçe ifade doğruluğu")
+        kaydet(f, b, "5_yuz_boyutu")
 
 
 def dikkat() -> None:

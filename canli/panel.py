@@ -44,6 +44,7 @@ def sonuclar() -> dict:
     return {
         "duygu": _tablo(s / "duygu" / "geleneksel.csv") + _tablo(s / "duygu" / "derin.csv"),
         "duygu_birlesik": _tablo(s / "duygu" / "birlestirme.csv"),
+        "duygu_secilen": _tablo(s / "duygu" / "cozunurluk_secilen.csv"),
         "yorgunluk": _tablo(s / "yorgunluk" / "modeller.csv"),
         "yorgunluk_secilen": _tablo(s / "yorgunluk" / "secilen.csv"),
         "dikkat": _tablo(s / "dikkat" / "modeller.csv"),

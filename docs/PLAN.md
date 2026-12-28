@@ -194,7 +194,10 @@ Bu tablo sunumda bir slayt olmalı: 4. haftadaki "dengesiz veride doğruluk güv
 | L/14 + B/16 ortalaması, ikisi de + KDEF | 0,888 | 0,878 | 0,928 | 0,883 |
 | CLIP ViT-B/16 + KDEF + ExpW | 0,825 | 0,832 | 0,883 | 0,828 |
 | CLIP ViT-L/14 + KDEF + ExpW | 0,867 | 0,866 | 0,908 | 0,865 |
-| **L/14 + KDEF, L/14 + KDEF + ExpW ve B/16 + KDEF ortalaması (seçilen)** | **0,891** | **0,886** | **0,931** | **0,888** |
+| L/14 + KDEF, L/14 + KDEF + ExpW ve B/16 + KDEF ortalaması (önceki seçim) | 0,891 | 0,886 | 0,931 | 0,888 |
+| CLIP ViT-B/16 + KDEF, küçültmeyle | 0,849 | 0,836 | 0,901 | 0,842 |
+| CLIP ViT-L/14 + KDEF, küçültmeyle | 0,882 | 0,880 | 0,924 | 0,881 |
+| **L/14 ve B/16 küçültmeyle, L/14 + KDEF + ExpW ortalaması (seçilen)** | **0,889** | **0,884** | **0,928** | **0,886** |
 
 **İlk seçim (yalnız RAF-DB).** Doğrulama F1'i en yüksek tek ağ CLIP ViT-L/14'tür (0,871; ikinci CLIP ViT-B/16, 0,843). Ağ grupları açgözlü ileri seçimle
 denendi (`duygu/birlestir.py`): en iyi ağdan başlanır, doğrulama F1'ini en az 0,002 artıran ağ eklenir. CLIP ViT-L'e hiçbir ağ eklenmeyince
@@ -231,7 +234,9 @@ RAF-DB ile eğitilen CLIP ViT-L, 20 test kişisinde (837 fotoğraf) sınıf baş
 | CLIP ViT-L/14 + KDEF | 0,919 | 0,98 | 0,75 | 0,92 | 1,00 | 0,96 | 0,88 | 0,94 |
 | L/14 + B/16 ortalaması | 0,924 | 0,98 | 0,77 | 0,93 | 1,00 | 0,94 | 0,88 | 0,96 |
 | CLIP ViT-L/14 + KDEF + ExpW | 0,902 | 0,99 | 0,70 | 0,88 | 1,00 | 0,96 | 0,88 | 0,91 |
-| **Üçlü ortalama, ExpW ağı ile (seçilen)** | **0,921** | 0,98 | 0,76 | 0,90 | 1,00 | 0,97 | 0,90 | 0,94 |
+| Üçlü ortalama, ExpW ağı ile (önceki seçim) | 0,921 | 0,98 | 0,76 | 0,90 | 1,00 | 0,97 | 0,90 | 0,94 |
+| CLIP ViT-L/14 + KDEF, küçültmeyle | 0,925 | 0,98 | 0,75 | 0,91 | 1,00 | 0,97 | 0,91 | 0,96 |
+| **Üçlü ortalama, küçültmeli iki ağ ile (seçilen)** | **0,925** | 0,99 | 0,75 | 0,91 | 1,00 | 0,97 | 0,91 | 0,95 |
 
 Korkmuşların %63'ü şaşkın, kızgınların %52'si iğrenmiş okunuyordu. Neden: RAF-DB'deki kızgın yüzlerin çoğu bağıran, ağzı açık yüzlerdir;
 ağzı kapalı, kaşları çatık bir kızgınlığı model hiç görmemişti. Hizalama sebep değil: üç hizalama yöntemi (iki nokta, üç nokta en küçük
@@ -260,6 +265,35 @@ KDEF'te korkmuş %77 → %76. Yani ExpW korkmuş sorununu çözmedi; eksik olan,
 Bedeli hızdır: üçlü, ikiliden yaklaşık 1,8 kat fazla hesap ister. `duygu_clip_vit_l_kdef_expw.onnx` bilgisayarda yoksa canlı
 program kendiliğinden önceki ikiliyi kullanır.
 
+**Uzaktaki öğrenci: küçük yüzler.** Tapo C200'de yüz 2–5 metrede yaklaşık 48–80 piksel genişliğinde görünür; canlı program 48 pikselden
+küçük yüzde ifade okumaz. Test fotoğrafları ise keskindir. Bunu ölçmek için doğrulama ve test fotoğrafları, yüz kamerada 32, 48, 64 ve
+80 piksel görülmüş gibi küçültülüp yeniden büyütüldü (`duygu/cozunurluk.py`; 100×100 hizalı fotoğrafta yüz yaklaşık 95 piksel
+genişliğindedir; canlıdaki gibi alan ortalamasıyla küçültme, doğrusal büyütme). Önceki üçlünün RAF-DB + KDEF doğrulama doğruluğu keskin
+yüzde 0,925, 48 pikselde 0,906, 32 pikselde 0,874 oldu.
+
+Düzeltme: L/14 ve B/16 aynı veriyle (RAF-DB + KDEF) yeniden eğitildi; eğitim fotoğraflarının yarısı, yüz 32–96 piksel görülmüş gibi
+rastgele küçültüldü (`derin.py --kdef --kucuk`). Bu, gerçek fotoğrafın küçültülmesidir; yapay veri üretilmedi. En iyi tur, keskin ve
+48 piksellik doğrulamanın ortalamasıyla seçildi. Ardından model grubu, sonuçlara bakmadan yazılan ölçütle yeniden seçildi: doğrulamanın
+keskin, 80, 64 ve 48 piksellik hâllerinde macro-F1 ortalaması, yani canlıdaki yüz aralığı; açgözlü seçim, en az 0,002 artış
+(`cozunurluk.py --sec`). Adaylar eski üç ağ ve iki yeni ağdı. Seçim yolu: küçültmeli L/14 (0,889) → + küçültmeli B/16 (0,895) →
++ ExpW'li L/14 (0,897); önceki üçlünün aynı ölçütteki değeri 0,889. Ağ sayısı ve hesap değişmedi. Kaggle'da aynı eğitim iki kez koştu;
+aynı tohumla iki koşu aynı olasılıkları verdi.
+
+| Yüz genişliği | Doğrulama, önceki → seçilen | RAF-DB test, önceki → seçilen (%95 aralık, puan) | KDEF test, önceki → seçilen (%95 aralık, puan) |
+|---|---|---|---|
+| Keskin | 0,925 → 0,928 | 0,931 → 0,928 (−0,8 / +0,3) | 0,921 → 0,925 (−0,1 / +0,8) |
+| 80 piksel | 0,919 → 0,927 | 0,927 → 0,928 (−0,4 / +0,7) | 0,922 → 0,922 (−0,8 / +0,7) |
+| 64 piksel | 0,919 → 0,923 | 0,923 → 0,927 (−0,2 / +0,9) | 0,919 → 0,922 (−0,5 / +1,3) |
+| 48 piksel | 0,906 → 0,915 | 0,917 → 0,921 (−0,1 / +1,1) | 0,920 → 0,920 (−0,7 / +0,8) |
+| 32 piksel | 0,874 → 0,892 | 0,880 → **0,891 (+0,4 / +1,8)** | 0,896 → 0,903 (−0,6 / +1,9) |
+
+Kazanç yüz küçüldükçe büyüyor, ama testte yalnız 32 pikselde ölçülebilir (RAF-DB +1,1 puan). 48–80 pikselde yön olumlu, aralık sıfırı
+içeriyor; keskin yüzde fark yok. Sonuçlardan önce yazılan ikinci kural: seçilen grubun 32 pikseldeki doğrulama doğruluğu, önceki grubun
+48 pikseldekine (0,906) ulaşırsa canlıda ifade okunan en küçük yüz 32 piksele inecekti. 0,892'de kaldı; en küçük yüz **48 piksel** kaldı.
+Korkmuş yine en zor sınıf: RAF-DB'de %77 → %76 (74 fotoğraf), KDEF'te %76 → %75. Küçültme gerçek kameranın bulanıklığını, sıkıştırmasını
+ve ışığını tam taklit etmez; bunu canlı sınav (madde 6) ölçecek. Küçültmeli ağların dosyaları bilgisayarda yoksa canlı program
+kendiliğinden önceki üçlüyü kullanır.
+
 **Hız.** CLIP ViT-L 303 milyon parametrelidir (ONNX 1,2 GB), ViT-B 86 milyon (0,34 GB). 4 çekirdekli bir işlemcide ViT-L yüz başına
 yaklaşık 1,4 saniye sürer (yüz ve aynası birlikte); bu yüzden ekran kartıyla çalıştırılmalıdır. İfade ayrı bir iş parçacığında okunur,
 görüntü akışını yavaşlatmaz; panelin "ifade" süresi gerçek hızı gösterir. Ekran kartı yoksa `--duygu modeller/duygu_clip_vit_kdef.onnx`
@@ -268,7 +302,7 @@ ile yalnız ViT-B kullanılır (RAF-DB 0,900, KDEF 0,908).
 Ekran kartında modeller **yarım duyarlıkla (FP16)** çalışır: ilk açılışta her modelin FP16 kopyası bir kez yazılır (`*_fp16.onnx`,
 boyutun yarısı). RAF-DB ve KDEF testinden 400'er fotoğrafta (toplam 1.600 model-fotoğraf çifti) FP16, FP32 ile **her fotoğrafta aynı
 sınıfı** verdi; doğruluk değişmedi, olasılıklardaki en büyük fark 0,08. ExpW'li L/14 için aynı sınama 150 + 150 fotoğrafta yapıldı:
-yine her fotoğrafta aynı sınıf, en büyük fark 0,006. Hız kazancı dizüstü bilgisayarın ekran kartında ölçülecek.
+yine her fotoğrafta aynı sınıf, en büyük fark 0,006. Küçültmeli iki ağda da (150 + 150 fotoğraf) her fotoğrafta aynı sınıf çıktı; en büyük fark 0,04. Hız kazancı dizüstü bilgisayarın ekran kartında ölçülecek.
 
 **Dış sınav, FER2013** (7.178 fotoğraf; 48×48, gri; en sık sınıf 0,247):
 
@@ -286,7 +320,7 @@ büyüyor: RAF-DB'de VGG19'dan 6,6 puan iyi, FER2013'te 13,5 puan. Canlı kamera
 budur. FER2013'te en çok korkmuş (%14) ve kızgın (%43) zorlanıyor; korkmuşların çoğu üzgün sanılıyor. FER2013 seçim için kullanılmadı.
 KDEF ile eğitilen ağlar FER2013'te ölçülmedi.
 
-**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,931 ve 0,888; poz verilmiş yüzlerde (KDEF) 0,921 ve 0,921.
+**Hedef:** RAF-DB testinde doğruluk ≥ 0,80 ve macro-F1 ≥ 0,70. Tutuldu: 0,928 ve 0,886; poz verilmiş yüzlerde (KDEF) 0,925 ve 0,924; 48 piksellik yüzlerde RAF-DB 0,921.
 
 ### B. Yorgunluk
 

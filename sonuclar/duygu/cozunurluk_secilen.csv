@@ -1,0 +1,2 @@
+Model,Ölçüt,En küçük yüz,Doğrulama F1,Doğruluk,F1 (macro),KDEF doğruluk
+clip_vit_l_kdef_kucuk + clip_vit_kdef_kucuk + clip_vit_l_kdef_expw,0.8974,48,0.9031,0.9283,0.8861,0.9247
