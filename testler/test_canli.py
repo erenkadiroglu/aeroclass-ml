@@ -24,11 +24,11 @@ def test_hizalama_noktalari_sablona_oturtur():
         assert np.allclose([sutun.mean(), satir.mean()], hedef, atol=1.5)
 
 
-def test_dort_grup_olasiliklari_toplar():
+def test_panel_ifadeleri_olasiliklari_toplar():
     from duygu_modeli import GRUP_ADLARI, GRUPLAR, SINIFLAR, grupla
 
     assert sorted(s for g in GRUPLAR.values() for s in g) == sorted(SINIFLAR)  # her ifade tam bir grupta
     o = np.random.default_rng(0).dirichlet(np.ones(7), size=5)
     g = grupla(o)
-    assert g.shape == (5, 4) and np.allclose(g.sum(1), 1)
-    assert np.allclose(g[:, GRUP_ADLARI.index("şaşırmış")], o[:, SINIFLAR.index("şaşkın")] + o[:, SINIFLAR.index("korkmuş")])
+    assert g.shape == (5, len(GRUP_ADLARI)) and np.allclose(g.sum(1), 1)
+    assert np.allclose(g[:, GRUP_ADLARI.index("şaşkın")], o[:, SINIFLAR.index("şaşkın")] + o[:, SINIFLAR.index("korkmuş")])

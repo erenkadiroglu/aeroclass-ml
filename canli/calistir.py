@@ -401,7 +401,7 @@ def panel_bilgisi(a: Analiz, boyut: tuple[int, int], t: float, fps: float) -> di
             "kutu": [round(float(v), 4) for v in k.kutu / [X, Y, X, Y]],
             "yuz_kutu": [round(float(v), 4) for v in np.array(k.yuz_kutu) / [X, Y, X, Y]] if t - k.yuz_son <= 2 else None,
             "yuz": yuz,
-            "ifade": grupla(o).round(3).tolist() if yuz else None,  # panel dört grubu gösterir (olumlu, nötr, şaşırmış, olumsuz)
+            "ifade": grupla(o).round(3).tolist() if yuz else None,  # panel altı ifade gösterir: korkmuş, şaşkınla birlikte
             "yorgun": round(k.yorgun, 3) if yuz and k.yorgun is not None else None,
             "durum": DURUMLAR.index(durum) if durum else None,
             "neden": neden,

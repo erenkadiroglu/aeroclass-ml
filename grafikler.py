@@ -5,6 +5,7 @@ python grafikler.py
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -220,8 +221,12 @@ def duygu() -> None:
         a.tick_params(length=0)
         a.set_title("Uzaktaki öğrenci: yüz küçüldükçe ifade doğruluğu")
         kaydet(f, b, "5_yuz_boyutu")
-    if (KOK / b / "hata_matrisi_gruplar_raf.csv").exists():  # panelde gösterilen dört grup (duygu/gruplar.py)
-        matris(b, "6_gruplar", np.loadtxt(KOK / b / "hata_matrisi_gruplar_raf.csv", delimiter=","), ["Olumlu", "Nötr", "Şaşırmış", "Olumsuz"], "Panelde gösterilen dört grup, RAF-DB testi")
+    if (KOK / b / "hata_matrisi_gruplar_raf.csv").exists():  # panelde gösterilen altı ifade, korkmuş şaşkınla birlikte (duygu/gruplar.py)
+        sys.path.insert(0, str(KOK.parent / "canli"))
+        from duygu_modeli import GRUP_ADLARI
+
+        etiket = [g[0].replace("i", "İ").upper() + g[1:] for g in GRUP_ADLARI]
+        matris(b, "6_gruplar", np.loadtxt(KOK / b / "hata_matrisi_gruplar_raf.csv", delimiter=","), etiket, "Paneldeki altı ifade (korkmuş, şaşkınla birlikte), RAF-DB testi")
 
 
 def dikkat() -> None:

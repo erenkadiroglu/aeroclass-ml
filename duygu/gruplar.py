@@ -1,10 +1,10 @@
-"""Sınıfta gösterilen dört ifade grubu (olumlu, nötr, şaşırmış, olumsuz) ne kadar doğru okunuyor?
+"""Panelde gösterilen altı ifade (mutlu, nötr, şaşkın, üzgün, kızgın, iğrenmiş) ne kadar doğru okunuyor?
 
-Model yedi ifadeyle eğitilir ve seçilir; burada yeniden eğitim ya da seçim yoktur. Gruplar sonuçlara bakmadan, ifadelerin anlamına
-göre belirlendi (canli/duygu_modeli.py, GRUPLAR): korkmuş şaşkınla, üzgün-kızgın-iğrenmiş birlikte. Bir grubun olasılığı üyelerinin
-olasılıkları toplamıdır; canlı program da aynı hesabı yapar. Canlıdaki model grubu (cozunurluk_secilen.csv) ve önceki grup, RAF-DB ve
+Model yedi ifadeyle eğitilir ve seçilir; burada yeniden eğitim ya da seçim yoktur. Panelde korkmuş, şaşkınla birlikte gösterilir
+(canli/duygu_modeli.py, GRUPLAR); bu birleştirme sonuçlara bakmadan belirlendi. Bir satırın olasılığı üyelerinin olasılıkları
+toplamıdır; canlı program da aynı hesabı yapar. Canlıdaki model grubu (cozunurluk_secilen.csv) ve önceki grup, RAF-DB ve
 KDEF testinde, keskin ve 48/32 piksellik yüzlerde ölçülür (olasılıklar duygu/cozunurluk.py önbelleğinden). Hiç öğrenmeyen ölçüt:
-eğitimde en sık grubu (olumlu) hep söyleyen. %95 aralık RAF-DB'de fotoğraf, KDEF'te kişi yeniden örneklenerek.
+RAF-DB eğitiminde en sık ifadeyi (mutlu) hep söyleyen. %95 aralık RAF-DB'de fotoğraf, KDEF'te kişi yeniden örneklenerek.
 
     python duygu/gruplar.py
 """
@@ -48,14 +48,14 @@ def main() -> None:
             p = {kume: np.mean([olasilik(m, px, k)[kume] for m in grup.split(" + ")], axis=0) for kume in ("test", "test_kdef")}
             for kume, ad, kisi in (("test", "RAF-DB", None), ("test_kdef", "KDEF", k["test_kdef"].kisi.values)):
                 y7 = k[kume].sinif.values
-                y4, t4 = grupla(np.eye(7)[y7]).argmax(1), grupla(p[kume]).argmax(1)
+                yg, tg = grupla(np.eye(7)[y7]).argmax(1), grupla(p[kume]).argmax(1)
                 s = {"Model": grup_adi, "Yüz (piksel)": px or "keskin", "Test": ad, "7 ifade doğruluk": accuracy_score(y7, p[kume].argmax(1)),
-                     "4 grup doğruluk": accuracy_score(y4, t4), "4 grup %95": aralik(t4 == y4, kisi, r), "4 grup F1 (macro)": f1_score(y4, t4, average="macro"),
-                     "Hep olumlu diyen": float(np.mean(y4 == GRUP_ADLARI.index("olumlu")))}
-                s |= dict(zip(GRUP_ADLARI, recall_score(y4, t4, average=None, labels=range(4))))
+                     "Panel doğruluk": accuracy_score(yg, tg), "Panel %95": aralik(tg == yg, kisi, r), "Panel F1 (macro)": f1_score(yg, tg, average="macro"),
+                     "Hep mutlu diyen": float(np.mean(yg == GRUP_ADLARI.index("mutlu")))}
+                s |= dict(zip(GRUP_ADLARI, recall_score(yg, tg, average=None, labels=range(len(GRUP_ADLARI)))))
                 satir.append(s)
                 if grup_adi == "seçilen" and px is None:
-                    np.savetxt(SONUC / f"hata_matrisi_gruplar_{'raf' if kume == 'test' else 'kdef'}.csv", confusion_matrix(y4, t4, labels=range(4)), fmt="%d", delimiter=",")
+                    np.savetxt(SONUC / f"hata_matrisi_gruplar_{'raf' if kume == 'test' else 'kdef'}.csv", confusion_matrix(yg, tg, labels=range(len(GRUP_ADLARI))), fmt="%d", delimiter=",")
     t = pd.DataFrame(satir).round(3)
     print(f"Canlıdaki grup: {secilen}\n", t.to_string(index=False))
     t.to_csv(SONUC / "gruplar.csv", index=False)
