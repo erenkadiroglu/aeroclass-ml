@@ -94,13 +94,18 @@ Program aynı sonuçları AeroClass uygulamasının **Kamera analizi** ekranına
 `.env` dosyası verilir; broker (EMQX Cloud) adresi, kullanıcı ve şifre oradan okunur, ikinci bir yere yazılmaz:
 
 ```bash
-python canli/calistir.py --kaynak 0 --aeroclass D:\AeroClass-main\vision\.env
+python canli/calistir.py --aeroclass D:\AeroClass-main\vision\.env
 ```
+
+- Kamera o dosyadaki `RTSP_URL`'dir (Tapo C200). Program her zaman 1080p ana akışı (`stream1`) çeker; yüzler uzaktan
+  ancak bu çözünürlükte okunur. Kişi sayım servisi `stream2` ile çalışabilir, böylece Wi-Fi'den iki 1080p akış geçmez.
+  Bilgisayarın kendi kamerasıyla denemek için `--kaynak 0` eklenir.
 
 - Broker'a iki saniyede bir yalnızca sınıfın özeti gider: kişi sayısı, yüzü okunan, durum payları, altı ifade ve ortalama
   yorgunluk (`aeroclass/sinif-101/analysis`). Kimin hangi durumda olduğu, görüntü ya da yüz gönderilmez.
-- Canlı görüntü buluta gitmez: telefon bilgisayarla aynı Wi-Fi'deyse görüntüyü bu bilgisayardan (port 8091), her açılışta
-  değişen bir anahtarla çeker. İlk çalıştırmada Windows Güvenlik Duvarı sorarsa "Özel ağlar"a izin verilir.
+- Canlı görüntü buluta gitmez: telefon kamerayla aynı ağdaysa (ör. dizüstünün etkin noktası) görüntüyü bu bilgisayardan
+  (port 8091), her açılışta değişen bir anahtarla çeker. Adres kendiliğinden kameranın ağından seçilir; servisin
+  `.env`'inde `PREVIEW_URL` yazılıysa o bilgisayar adresi kullanılır. İlk çalıştırmada Windows Güvenlik Duvarı sorarsa "Özel ağlar"a izin verilir.
   Görüntü göndermemek için `--aeroclass-port 0`.
 - Biçim AeroClass deposunda `docs/MQTT_SOZLESMESI.md` ("Kamera analizi"); kod `canli/aeroclass.py`.
 

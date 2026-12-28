@@ -4,7 +4,8 @@
     python canli/calistir.py --kaynak 0       # bilgisayarın kamerası
 
 Sonuçlar tarayıcıda açılan panelde görünür (http://127.0.0.1:8765, yalnızca bu bilgisayardan). Eski sade pencere: --goster
-AeroClass mobil uygulamasına da göndermek için: --aeroclass D:\\AeroClass-main\\vision\\.env (canli/aeroclass.py)
+AeroClass mobil uygulamasına da göndermek için: --aeroclass D:\\AeroClass-main\\vision\\.env (canli/aeroclass.py).
+Bu verilince ve --kaynak yazılmazsa kamera o dosyadaki RTSP_URL'dir (Tapo, 1080p ana akış).
 
 TAPO_URL örneği: rtsp://KULLANICI:SIFRE@KAMERA_IP:554/stream1  (Tapo uygulaması > Gelişmiş Ayarlar > Kamera Hesabı)
 """
@@ -74,7 +75,7 @@ class Kamera:
         os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
         self.c = cv2.VideoCapture(self.kaynak)
         if not self.c.isOpened():
-            raise SystemExit("Kamera açılamadı. Adresi, kullanıcı adını ve aynı ağda olduğunuzu kontrol edin.")
+            raise SystemExit("Kamera açılamadı. Tapo için: kamera ve bilgisayar aynı ağda mı, Kamera Hesabı adı/şifresi doğru mu, Tapo uygulamasında canlı izleme kapalı mı?")
         self.kare, self.no, self.acik, self.kilit = None, 0, True, threading.Lock()
         if not self.dosya:
             threading.Thread(target=self._oku, daemon=True).start()
@@ -500,10 +501,18 @@ def main() -> None:
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--aeroclass", type=Path, default=os.environ.get("AEROCLASS_ENV"), help="AeroClass kişi sayım servisinin .env dosyası: sınıfın durumu uygulamaya gider")
     p.add_argument("--aeroclass-port", type=int, default=8091, help="uygulamadaki canlı görüntünün yerel ağ portu; 0 = görüntü gönderme")
-    p.add_argument("--aeroclass-adres", default="", help="telefonun bağlanacağı adres (boş = yerel IP otomatik), örn. http://192.168.137.1:8091")
+    p.add_argument("--aeroclass-adres", default="", help="telefonun bağlanacağı adres (boş = otomatik: kameranın ağındaki IP), örn. http://192.168.137.1:8091")
     p = p.parse_args()
+    ayar = None
+    if p.aeroclass:
+        from aeroclass import Ayarlar, ana_akis, gizle
+
+        ayar = Ayarlar.oku(p.aeroclass)
+        if not p.kaynak and ayar.kamera:
+            p.kaynak = ana_akis(ayar.kamera)
+            print("Kamera (AeroClass ayarlarından):", gizle(p.kaynak), flush=True)
     if not p.kaynak:
-        raise SystemExit("Kamera adresi yok: TAPO_URL ortam değişkenini ayarlayın ya da --kaynak 0 yazın.")
+        raise SystemExit("Kamera adresi yok: --aeroclass <vision/.env> verin (RTSP_URL), TAPO_URL ortam değişkenini ayarlayın ya da --kaynak 0 yazın.")
     from matplotlib import font_manager
     from PIL import ImageFont
 
@@ -519,10 +528,10 @@ def main() -> None:
         print("Panel:", panel.adres, flush=True)
         webbrowser.open(panel.adres)
     ac = None
-    if p.aeroclass:
-        from aeroclass import AeroClass, Ayarlar
+    if ayar:
+        from aeroclass import AeroClass
 
-        ac = AeroClass(Ayarlar.oku(p.aeroclass), DURUMLAR, GRUP_ADLARI, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.aeroclass_port, p.aeroclass_adres)
+        ac = AeroClass(ayar, DURUMLAR, GRUP_ADLARI, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.aeroclass_port, p.aeroclass_adres, str(p.kaynak))
     no, t, zaman = 0, 0.0, deque(maxlen=30)
     try:
         while kamera.acik:

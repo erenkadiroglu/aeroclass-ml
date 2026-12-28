@@ -1,9 +1,12 @@
 """AeroClass mobil uygulamasına bağlantı: sınıfın durumu MQTT ile, canlı görüntü yalnızca yerel ağdan.
 
-    python canli/calistir.py --kaynak 0 --aeroclass D:\\AeroClass-main\\vision\\.env
+    python canli/calistir.py --aeroclass D:\\AeroClass-main\\vision\\.env            # Tapo C200
+    python canli/calistir.py --kaynak 0 --aeroclass D:\\AeroClass-main\\vision\\.env # bilgisayarın kamerası
 
-AeroClass'ın kişi sayım servisi hangi broker'a (EMQX Cloud) bağlanıyorsa bu program da oraya bağlanır; ayarlar o
-servisin `.env` dosyasından okunur, şifre ikinci bir yere yazılmaz. İki şey gider:
+AeroClass'ın kişi sayım servisi hangi broker'a (EMQX Cloud) ve hangi kameraya bağlanıyorsa bu program da oraya
+bağlanır; ayarlar o servisin `.env` dosyasından okunur, şifreler ikinci bir yere yazılmaz. Kameradan her zaman 1080p
+ana akış (`stream1`) alınır: yüzler uzaktan ancak bu çözünürlükte okunur. Servis `stream2` ile sayabilir; iki program
+aynı kameradan iki ayrı akış çeker. İki şey gider:
 
 - `<önek>/<sınıf>/analysis`: iki saniyede bir sınıfın özeti (kişi, yüzü okunan, durum payları, altı ifade,
   yorgunluk). Yalnızca sayılardır; görüntü, yüz ya da kişiye ait bir kimlik içermez.
@@ -83,6 +86,8 @@ class Ayarlar:
     ca: str
     onek: str
     sinif: str
+    kamera: str = ""  # RTSP_URL: kişi sayım servisinin kamerası
+    onizleme: str = ""  # PREVIEW_URL: servisin görüntüsü için elle yazılmış adres (telefonun eriştiği)
 
     @property
     def kok(self) -> str:
@@ -111,14 +116,46 @@ class Ayarlar:
             ca=ca,
             onek=e.get("MQTT_PREFIX") or "aeroclass",
             sinif=e.get("ROOM_ID") or "sinif-101",
+            kamera=e.get("RTSP_URL", ""),
+            onizleme=e.get("PREVIEW_URL", "").rstrip("/"),
         )
 
 
-def yerel_ip() -> str | None:
-    """Bilgisayarın yerel ağdaki adresi (internete çıkan arayüz). Paket gönderilmez."""
+def ana_akis(url: str) -> str:
+    """Tapo'nun alt akışı (`stream2`, 720p) yerine ana akış (`stream1`, 1080p): yüzler uzaktan okunabilsin."""
+    return (
+        url[: -len("stream2")] + "stream1" if url.rstrip().endswith("/stream2") else url
+    )
+
+
+def gizle(url: str) -> str:
+    """Ekrana yazmak için: kamera hesabının adı ve şifresi gizlenir."""
+    u = urlsplit(url)
+    return (
+        url
+        if u.password is None and u.username is None
+        else u._replace(netloc=f"***@{u.netloc.rsplit('@', 1)[1]}").geturl()
+    )
+
+
+def onizleme_adresi(adres: str, ayar: Ayarlar, port: int, kamera: str = "") -> str:
+    """Telefonun canlı görüntüyü çekeceği adres. Sıra: --aeroclass-adres; servisin PREVIEW_URL'si (aynı bilgisayar,
+    bu programın portu); kameraya bakan ağ arayüzü (telefon kamerayla aynı ağdadır, ör. dizüstünün etkin noktası
+    192.168.137.1); internete çıkan arayüz."""
+    if adres:
+        return adres.rstrip("/")
+    if ayar.onizleme and (h := urlsplit(ayar.onizleme).hostname):
+        return f"http://{h}:{port}"
+    h = urlsplit(kamera).hostname if "://" in kamera else None
+    ip = (yerel_ip(h) if h else None) or yerel_ip()
+    return f"http://{ip}:{port}" if ip else ""
+
+
+def yerel_ip(hedef: str = "8.8.8.8") -> str | None:
+    """Bilgisayarın `hedef`e giden ağ arayüzündeki adresi (varsayılan: internete çıkan). Paket gönderilmez."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        s.connect(("8.8.8.8", 80))
+        s.connect((hedef, 80))
         ip = s.getsockname()[0]
     except OSError:
         return None
@@ -468,6 +505,7 @@ class AeroClass:
         modeller: dict[str, str],
         port: int = ONIZLEME_PORT,
         adres: str = "",
+        kamera: str = "",
     ) -> None:
         import paho.mqtt.client as mqtt
 
@@ -487,9 +525,7 @@ class AeroClass:
         if port:
             anahtar = secrets.token_urlsafe(18)
             self.onizleme = Onizleme(durumlar, ifadeler, anahtar, port)
-            ip = adres.rstrip("/") or (
-                f"http://{y}:{self.onizleme.port}" if (y := yerel_ip()) else ""
-            )
+            ip = onizleme_adresi(adres, ayar, self.onizleme.port, kamera)
             if ip:
                 self.durum["preview"] = {"url": ip, "token": anahtar}
             else:

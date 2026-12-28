@@ -57,6 +57,30 @@ def test_env_ve_ayarlar(tmp_path):
         ac.Ayarlar.oku(tmp_path / "yok.env")
 
 
+def test_kamera_ve_onizleme_adresi(tmp_path):
+    (tmp_path / ".env").write_text(
+        "RTSP_URL=rtsp://kamera:Sifre123@192.168.137.115:554/stream2\nPREVIEW_URL=http://192.168.137.1:8090/\n",
+        encoding="utf-8",
+    )
+    a = ac.Ayarlar.oku(tmp_path / ".env")
+    assert a.kamera.endswith("/stream2") and a.onizleme == "http://192.168.137.1:8090"
+    # yüzler için her zaman 1080p ana akış; şifre ekrana yazılmaz
+    assert ac.ana_akis(a.kamera) == "rtsp://kamera:Sifre123@192.168.137.115:554/stream1"
+    assert ac.ana_akis("rtsp://k:s@h:554/stream1") == "rtsp://k:s@h:554/stream1"
+    assert ac.gizle(ac.ana_akis(a.kamera)) == "rtsp://***@192.168.137.115:554/stream1"
+    assert ac.gizle("0") == "0"
+    # sıra: elle verilen adres, servisin PREVIEW_URL'si (bu programın portuyla), kameraya bakan arayüz
+    assert (
+        ac.onizleme_adresi("http://10.0.0.2:8091/", a, 8091) == "http://10.0.0.2:8091"
+    )
+    assert ac.onizleme_adresi("", a, 8091, a.kamera) == "http://192.168.137.1:8091"
+    b = ac.Ayarlar(
+        "h", 1883, "", "", False, "", "aeroclass", "sinif-101", kamera=a.kamera
+    )
+    adr = ac.onizleme_adresi("", b, 8091, a.kamera)
+    assert adr.startswith("http://") and adr.endswith(":8091")
+
+
 def test_ozet_paneldeki_hesapla_ayni():
     ifade = [0.6, 0.2, 0.1, 0.05, 0.03, 0.02]
     b = {
