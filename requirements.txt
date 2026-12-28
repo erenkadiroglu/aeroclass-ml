@@ -13,5 +13,6 @@ timm
 onnx
 onnxruntime
 ultralytics
+paho-mqtt
 pycocotools
 pytest

@@ -4,6 +4,7 @@
     python canli/calistir.py --kaynak 0       # bilgisayarın kamerası
 
 Sonuçlar tarayıcıda açılan panelde görünür (http://127.0.0.1:8765, yalnızca bu bilgisayardan). Eski sade pencere: --goster
+AeroClass mobil uygulamasına da göndermek için: --aeroclass D:\\AeroClass-main\\vision\\.env (canli/aeroclass.py)
 
 TAPO_URL örneği: rtsp://KULLANICI:SIFRE@KAMERA_IP:554/stream1  (Tapo uygulaması > Gelişmiş Ayarlar > Kamera Hesabı)
 """
@@ -497,6 +498,9 @@ def main() -> None:
     p.add_argument("--cikti", type=Path, default=KOK / "veri" / "canli" / "dakika.csv")
     p.add_argument("--goster", action="store_true", help="panel yerine sade OpenCV penceresi")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--aeroclass", type=Path, default=os.environ.get("AEROCLASS_ENV"), help="AeroClass kişi sayım servisinin .env dosyası: sınıfın durumu uygulamaya gider")
+    p.add_argument("--aeroclass-port", type=int, default=8091, help="uygulamadaki canlı görüntünün yerel ağ portu; 0 = görüntü gönderme")
+    p.add_argument("--aeroclass-adres", default="", help="telefonun bağlanacağı adres (boş = yerel IP otomatik), örn. http://192.168.137.1:8091")
     p = p.parse_args()
     if not p.kaynak:
         raise SystemExit("Kamera adresi yok: TAPO_URL ortam değişkenini ayarlayın ya da --kaynak 0 yazın.")
@@ -514,6 +518,11 @@ def main() -> None:
         panel = Panel(DURUMLAR, GRUP_ADLARI, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.port)
         print("Panel:", panel.adres, flush=True)
         webbrowser.open(panel.adres)
+    ac = None
+    if p.aeroclass:
+        from aeroclass import AeroClass, Ayarlar
+
+        ac = AeroClass(Ayarlar.oku(p.aeroclass), DURUMLAR, GRUP_ADLARI, {"kisi": Path(p.yolo).stem, "duygu": a.duygu.ad}, p.aeroclass_port, p.aeroclass_adres)
     no, t, zaman = 0, 0.0, deque(maxlen=30)
     try:
         while kamera.acik:
@@ -526,8 +535,11 @@ def main() -> None:
             dk.ekle(t, a)
             zaman.append(time.monotonic())
             fps = (len(zaman) - 1) / max(zaman[-1] - zaman[0], 1e-6) if len(zaman) > 1 else 0
+            bilgi = panel_bilgisi(a, kare.shape[:2], t, fps) if panel or ac else None
+            if ac:
+                ac.guncelle(kare, bilgi, fps)
             if panel:
-                panel.guncelle(kare, panel_bilgisi(a, kare.shape[:2], t, fps))
+                panel.guncelle(kare, bilgi)
             else:
                 cv2.imshow("AeroClass ML", ciz(kare, a, t, fps, font))
                 if cv2.waitKey(1) & 0xFF == ord("q"):
@@ -539,6 +551,8 @@ def main() -> None:
         kamera.acik = False
         if panel:
             panel.kapat()
+        if ac:
+            ac.kapat()
         a.kapat()
         cv2.destroyAllWindows()
 

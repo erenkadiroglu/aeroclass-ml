@@ -549,6 +549,11 @@ C modeli canlı çalışmaz (sensör yok); sunumda test günlerinin gerçek kay�
 Sonuçlar tarayıcı panelinde gösterilir (`canli/panel.py`, `canli/arayuz/`). Panel yalnızca bu bilgisayardan açılır; "Yüzleri gizle" ile sunumda yüzler mozaiklenir.
 Yüzler aynı anda ölçülür: 4 çekirdekli işlemcide 8 yüz için kare başına 89 ms yerine 36 ms.
 
+**AeroClass uygulamasında:** `--aeroclass <vision/.env>` ile program aynı özeti (kişi, yüzü okunan, durum payları, altı ifade,
+yorgunluk) iki saniyede bir AeroClass'ın EMQX broker'ına yazar; uygulamadaki **Kamera analizi** ekranı bilgisayardaki panelin
+sağ sütununu gösterir (`canli/aeroclass.py`). Buluta yalnızca sınıfın sayısal özeti çıkar; kişi bazlı sonuç, görüntü ve yüz
+gönderilmez. Canlı görüntü telefona AeroClass kişi sayım servisindeki gibi yalnızca yerel ağdan ve erişim anahtarıyla gider.
+
 **Kamera sınırı:** hesapla, 48 piksellik bir yüz en fazla **yaklaşık 4–5 metreden** elde edilir (75° görüş açısı ya da 4 mm mercek ve
 1080p ile). Kişi sayımı tüm sınıfta, duygu ve yorgunluk yalnızca ön sıralarda çalışır. `kapsama` sütunu bunu açıkça gösterir.
 Sunum için kamera ilk sıralara yakın konmalıdır.

@@ -88,6 +88,22 @@ Sade pencere için `--goster` eklenir. Panel yazı tipleri (Hanken Grotesk, Sair
 Tapo C200 için `TAPO_URL` ortam değişkeni kullanılır (biçimi dosyanın başında). Şifre koda veya depoya yazılmaz.
 Dakikalık sonuçlar `veri/canli/dakika.csv` dosyasına yalnızca sayı olarak yazılır.
 
+### AeroClass mobil uygulamasında
+
+Program aynı sonuçları AeroClass uygulamasının **Kamera analizi** ekranına da gönderir. AeroClass kişi sayım servisinin
+`.env` dosyası verilir; broker (EMQX Cloud) adresi, kullanıcı ve şifre oradan okunur, ikinci bir yere yazılmaz:
+
+```bash
+python canli/calistir.py --kaynak 0 --aeroclass D:\AeroClass-main\vision\.env
+```
+
+- Broker'a iki saniyede bir yalnızca sınıfın özeti gider: kişi sayısı, yüzü okunan, durum payları, altı ifade ve ortalama
+  yorgunluk (`aeroclass/sinif-101/analysis`). Kimin hangi durumda olduğu, görüntü ya da yüz gönderilmez.
+- Canlı görüntü buluta gitmez: telefon bilgisayarla aynı Wi-Fi'deyse görüntüyü bu bilgisayardan (port 8091), her açılışta
+  değişen bir anahtarla çeker. İlk çalıştırmada Windows Güvenlik Duvarı sorarsa "Özel ağlar"a izin verilir.
+  Görüntü göndermemek için `--aeroclass-port 0`.
+- Biçim AeroClass deposunda `docs/MQTT_SOZLESMESI.md` ("Kamera analizi"); kod `canli/aeroclass.py`.
+
 ## Lisans
 
 AGPL-3.0. Veri setleri bu depoda bulunmaz; her birinin kendi koşulları geçerlidir.
